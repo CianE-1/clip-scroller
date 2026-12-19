@@ -17,40 +17,18 @@ scripts/         pack-clips, make-icons, serve (local test server)
 > `docs/clips/` before you push and import the zip on your phone instead (see "Other ways to get
 > clips on the phone" below). Your progress never leaves your phone either way.
 
-## 1. One-time setup on your PC
+## 1–2. Publishing (done)
 
-You need a free GitHub account (https://github.com/signup). Git and the GitHub CLI (`gh`) are
-already installed on this PC.
+Already set up: the repository is **https://github.com/CianE-1/clip-scroller** (public), and GitHub
+Pages serves `docs/` from the `main` branch.
 
-Open a terminal in this folder (`Clip Scroller`) and run:
+**The app is live at https://ciane-1.github.io/clip-scroller/**
 
-```powershell
-gh auth login                 # choose GitHub.com, HTTPS, "Login with a web browser"
-git init -b main
-git add .
-git commit -m "Clip Scroller"
-gh repo create clip-scroller --public --source . --push
-```
-
-## 2. Turn on GitHub Pages
-
-Either in the browser:
-1. Open your repo on github.com, then **Settings → Pages**.
-2. Under **Build and deployment** pick **Source: Deploy from a branch**.
-3. Choose **Branch: main**, folder **/docs**, and click **Save**.
-
-Or with one command:
-
-```powershell
-gh api -X POST "repos/{owner}/clip-scroller/pages" -f "source[branch]=main" -f "source[path]=/docs"
-```
-
-After a minute or two the site is live at **`https://<your-github-username>.github.io/clip-scroller/`**.
-(**Settings → Pages** shows the exact link.)
+Every `git push` to `main` republishes it within a minute or two.
 
 ## 3. Install it on your Samsung (Android)
 
-1. Open the link in **Chrome** on the phone.
+1. Open **https://ciane-1.github.io/clip-scroller/** in **Chrome** on the phone.
 2. Tap **Download clips** (about 47 MB, so Wi-Fi is best).
 3. Tap Chrome's **⋮** menu, then **Add to Home screen → Install**. Clip Scroller now opens full screen
    from its own icon and works offline.
