@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CONFIG, createProgress, pickNext, recordServed, rate, applyFilters,
+  CONFIG, createProgress, pickNext, recordServed, rate, applyFilters, isRecall, matchesMode,
   peekCard, countDue, isNew, describeNext, targetGap, migrateProgress,
 } from '../docs/js/scheduler.js';
 import { computeStreak, computeStats, cardMastery, daysUntil } from '../docs/js/stats.js';
@@ -299,6 +299,27 @@ test('filters are multi-select and empty means all', () => {
   assert.ok(f.length > 0 && f.every((c) => [1, 3].includes(c.topic) && c.type === 'recall' && c.tier === 'A'));
   assert.ok(applyFilters(clips, { difficulties: ['2'] }).every((c) => c.difficulty === 2));
   assert.equal(pickNext([], createProgress()), null);
+});
+
+test('learn and revise modes split teaching clips from recall clips', () => {
+  const clips = makeClips({ topics: 2, perTopic: 12, recall: 3 });
+  const learn = applyFilters(clips, {}, false, 'learn');
+  const revise = applyFilters(clips, {}, false, 'revise');
+  assert.equal(learn.length, 18);
+  assert.equal(revise.length, 6);
+  assert.ok(learn.every((c) => /_C\d+$/.test(c.id)) && revise.every((c) => /_R\d+$/.test(c.id)));
+  assert.equal(applyFilters(clips, {}, false, 'mix').length, clips.length);
+  // Recall is recognised from the id when the type tag is missing or different.
+  assert.ok(isRecall({ id: 'T03_R02', type: 'concept' }));
+  assert.ok(!matchesMode({ id: 'T03_R02', type: 'concept' }, 'learn'));
+  // Modes combine with the other filters.
+  const t2 = applyFilters(clips, { topics: [2] }, false, 'revise');
+  assert.ok(t2.length === 3 && t2.every((c) => c.topic === 2));
+  // A revise-only feed keeps going and never repeats a clip back to back.
+  const p = createProgress();
+  const seq = simulate(revise, p, 60, { rater: (c, i) => (i % 5 === 0 ? 'shaky' : 'got') });
+  assert.ok(seq.every((s) => isRecall(s)));
+  assert.ok(seq.every((s, i) => i === 0 || s.id !== seq[i - 1].id));
 });
 
 test('daily streak counts consecutive days, allowing today to be empty', () => {

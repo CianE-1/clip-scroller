@@ -1,5 +1,5 @@
 import {
-  createProgress, pickNext, recordServed, rate, applyFilters, peekCard, countDue,
+  createProgress, pickNext, recordServed, rate, applyFilters, peekCard, countDue, isRecall, MODES,
   describeNext, getCard, dayKey, migrateProgress,
 } from './scheduler.js';
 import { computeStats, daysUntil } from './stats.js';
@@ -15,6 +15,7 @@ const DEFAULT_SETTINGS = {
   speed: 1,
   filters: { topics: [], types: [], tiers: [], difficulties: [] },
   cram: false,
+  mode: 'mix', // 'mix' | 'learn' | 'revise'
   timerMin: 0,
   examDate: '2027-01-15',
 };
@@ -42,6 +43,7 @@ const S = {
   importing: false,
 };
 S.settings.filters = { ...DEFAULT_SETTINGS.filters, ...S.settings.filters };
+if (!MODES.includes(S.settings.mode)) S.settings.mode = 'mix';
 
 function loadJSON(key, fallback) {
   try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch { return fallback; }
@@ -50,7 +52,9 @@ function saveProgress() { try { localStorage.setItem(LS_PROGRESS, JSON.stringify
 function saveSettings() { try { localStorage.setItem(LS_SETTINGS, JSON.stringify(S.settings)); } catch { /* ignore */ } }
 
 const schedOpts = () => ({ now: Date.now(), cram: S.settings.cram });
-const eligible = () => applyFilters(S.clips, S.settings.filters, S.settings.cram);
+const modeAvailable = () => S.clips.some(isRecall) && S.clips.some((c) => !isRecall(c));
+const activeMode = () => (modeAvailable() ? S.settings.mode : 'mix');
+const eligible = () => applyFilters(S.clips, S.settings.filters, S.settings.cram, activeMode());
 const current = () => (S.idx >= 0 ? S.byId.get(S.history[S.idx]?.id) : null);
 const filtersActive = () => Object.values(S.settings.filters).some((l) => l.length);
 
@@ -313,7 +317,7 @@ function flashRate(rating) {
   }, { passive: false });
 
   document.addEventListener('keydown', (e) => {
-    if (!S.started || openSheetId() || e.target.closest('input, textarea, select')) return;
+    if (!S.started || openSheetId() || e.target.closest?.('input, textarea, select')) return;
     const k = e.key;
     if (k === 'ArrowDown' || k === 'j') { e.preventDefault(); nextClip(); }
     else if (k === 'ArrowUp' || k === 'k') { e.preventDefault(); prevClip(); }
@@ -321,6 +325,7 @@ function flashRate(rating) {
     else if (k === 'ArrowRight' || k === 'g') doRate('got');
     else if (k === 'ArrowLeft' || k === 's') doRate('shaky');
     else if (k === 'r') replay();
+    else if (k === 'm') setMode(MODES[(MODES.indexOf(activeMode()) + 1) % MODES.length]);
   });
 })();
 
@@ -370,6 +375,7 @@ function updateChrome() {
   dp.textContent = [due ? `${due} due` : '', unseen ? `${unseen} new` : ''].filter(Boolean).join(' · ') || 'All caught up';
   $('#cramPill').hidden = !S.settings.cram;
   $('#filterDot').hidden = !filtersActive();
+  syncModeSeg();
   updateSpeed();
 }
 
@@ -514,6 +520,11 @@ $('#btnClearFilters').addEventListener('click', () => {
 
 function onFiltersClosed() {
   if (JSON.stringify([S.settings.filters, S.settings.cram]) === filtersSnapshot) return;
+  poolChanged();
+}
+
+/** The set of playable clips changed (filters, cram or feed mode). */
+function poolChanged() {
   refreshWelcome();
   // Drop queued forward history so the next clip respects the new filters.
   S.history.length = S.idx + 1;
@@ -524,6 +535,42 @@ function onFiltersClosed() {
   } else if (S.started && $('#emptyFilter').hidden === false) {
     nextClip();
   }
+}
+
+// ---------------------------------------------------------------- feed mode
+const MODE_TOAST = {
+  mix: (n) => `Mix · all ${n} clip${n === 1 ? '' : 's'}`,
+  learn: (n) => `Learn · ${n} teaching clip${n === 1 ? '' : 's'}`,
+  revise: (n) => `Revise · ${n} recall clip${n === 1 ? '' : 's'}`,
+};
+
+function syncModeSeg() {
+  const show = modeAvailable();
+  for (const wrap of $$('[data-mode-wrap]')) wrap.hidden = !show;
+  for (const seg of $$('.mode-seg')) {
+    for (const b of $$('button', seg)) {
+      const on = b.dataset.mode === activeMode();
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-checked', String(on));
+    }
+  }
+}
+
+function setMode(mode) {
+  if (!MODES.includes(mode) || !modeAvailable() || mode === S.settings.mode) return;
+  S.settings.mode = mode;
+  saveSettings();
+  syncModeSeg();
+  updateChrome();
+  poolChanged();
+  toast(MODE_TOAST[mode](eligible().length), { ms: 1600 });
+}
+
+for (const seg of $$('.mode-seg')) {
+  seg.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-mode]');
+    if (b) setMode(b.dataset.mode);
+  });
 }
 
 // ---------------------------------------------------------------- stats sheet
@@ -859,10 +906,11 @@ function refreshWelcome() {
     const pool = eligible();
     const due = countDue(pool, S.progress, schedOpts());
     const unseen = pool.filter((c) => { const k = peekCard(S.progress, c.id); return !k.views && !k.reps; }).length;
-    $('#readyLine').textContent = `${pool.length} clip${pool.length === 1 ? '' : 's'}${pool.length !== S.clips.length ? ' (filtered)' : ''} · ${due} due · ${unseen} unseen${S.settings.cram ? ' · cram on' : ''}`;
+    $('#readyLine').textContent = `${pool.length} clip${pool.length === 1 ? '' : 's'}${activeMode() !== 'mix' ? ` (${activeMode()})` : pool.length !== S.clips.length ? ' (filtered)' : ''} · ${due} due · ${unseen} unseen${S.settings.cram ? ' · cram on' : ''}`;
     $('#btnStart').lastChild.textContent = S.history.length ? 'Resume' : 'Start';
   }
   syncTimerSeg();
+  syncModeSeg();
   renderSiteOffer();
 }
 

@@ -37,10 +37,13 @@
 <main id="feed" class="feed" aria-label="Clip feed">
   <header class="topbar">
     <button id="btnMenu" class="icon-btn" aria-label="Library and settings"><svg><use href="#i-menu"/></svg></button>
-    <div class="pills">
+    <div class="top-mid">
+      <div class="mode-seg" data-mode-wrap role="radiogroup" aria-label="Feed"><button data-mode="mix" role="radio">Mix</button><button data-mode="learn" role="radio">Learn</button><button data-mode="revise" role="radio">Revise</button></div>
+      <div class="pills">
       <span id="cramPill" class="pill pill-cram" hidden>Cram</span>
       <span id="duePill" class="pill" hidden></span>
       <span id="timerPill" class="pill" hidden><svg><use href="#i-timer"/></svg><span></span></span>
+      </div>
     </div>
     <button id="btnFilter" class="icon-btn" aria-label="Filters"><svg><use href="#i-filter"/></svg><span id="filterDot" class="dot" hidden></span></button>
     <button id="btnStats" class="icon-btn" aria-label="Stats"><svg><use href="#i-stats"/></svg></button>
@@ -60,7 +63,7 @@
     </div>
     <div id="emptyFilter" class="empty-filter" hidden>
       <h2>No clips match</h2>
-      <p>Your filters (or exam cram) leave nothing to play.</p>
+      <p>Your filters, feed mode or exam cram leave nothing to play.</p>
       <button id="btnEmptyFilters" class="btn btn-primary">Change filters</button>
     </div>
   </div>
@@ -109,6 +112,11 @@
 
     <div id="welcomeReady" hidden>
       <p id="readyLine" class="ready-line"></p>
+      <div class="field" data-mode-wrap>
+        <span class="field-label">Feed</span>
+        <div class="seg mode-seg" role="radiogroup" aria-label="Feed"><button data-mode="mix" role="radio">Mix</button><button data-mode="learn" role="radio">Learn</button><button data-mode="revise" role="radio">Revise</button></div>
+        <small class="muted mode-hint">Learn: teaching clips. Revise: recall questions only. Mix: both.</small>
+      </div>
       <div class="field">
         <span class="field-label">Session timer</span>
         <div class="seg" data-timer-seg>

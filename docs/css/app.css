@@ -57,9 +57,14 @@ code { font-size: .9em; background: var(--surface-2); padding: 1px 5px; border-r
 .icon-btn { position: relative; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; }
 .icon-btn:active { background: rgba(255,255,255,.12); }
 .dot { position: absolute; top: 9px; right: 9px; width: 8px; height: 8px; border-radius: 50%; background: var(--shaky); }
-.pills { flex: 1; display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
-.pill { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-variant-numeric: tabular-nums; }
-.pill svg { width: 14px; height: 14px; }
+.top-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.top-mid .mode-seg { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 2px; }
+.top-mid .mode-seg button { min-height: 30px; padding: 0 13px; border-radius: 999px; font-size: 13px; font-weight: 650; color: var(--muted); }
+.top-mid .mode-seg button.on { background: var(--text); color: #000; }
+.pills { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
+.pill { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.pill svg { width: 13px; height: 13px; }
+.mode-hint { font-size: 12px; margin-top: -2px; }
 .pill-cram { background: #7c2d12; border-color: #f97316; }
 
 .bottom { flex: none; padding: 8px 12px calc(var(--safe-bottom) + 10px); }

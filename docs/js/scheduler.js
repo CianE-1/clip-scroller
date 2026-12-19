@@ -98,14 +98,29 @@ export const isLearning = (card, pos) =>
   card.reps > 0 && card.last === 'shaky' && clipsSince(card, pos) >= (card.shakyGap || CONFIG.shakyGapMin);
 
 /** Filters: each list empty = no restriction. Cram limits to tier A. */
-export function applyFilters(clips, filters = {}, cram = false) {
+/** Recall (R) clips test you; everything else (C clips) teaches. */
+export function isRecall(clip) {
+  return clip.type === 'recall' || /_R\d+$/i.test(String(clip.id));
+}
+
+/** Feed modes: 'mix' = everything, 'learn' = teaching clips, 'revise' = recall clips. */
+export const MODES = ['mix', 'learn', 'revise'];
+
+export function matchesMode(clip, mode = 'mix') {
+  if (mode === 'learn') return !isRecall(clip);
+  if (mode === 'revise') return isRecall(clip);
+  return true;
+}
+
+export function applyFilters(clips, filters = {}, cram = false, mode = 'mix') {
   const has = (list, v) => !list || !list.length || list.map(String).includes(String(v));
   return clips.filter((c) =>
     has(filters.topics, c.topic) &&
     has(filters.types, c.type) &&
     has(filters.tiers, c.tier) &&
     has(filters.difficulties, c.difficulty) &&
-    (!cram || c.tier === 'A'));
+    (!cram || c.tier === 'A') &&
+    matchesMode(c, mode));
 }
 
 export function clipWeight(clip) {

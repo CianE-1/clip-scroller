@@ -107,6 +107,17 @@ spread out your sessions.
 - The same clip never plays twice in a row, and the next clip comes from a different topic whenever
   one is available.
 
+## Learn / Revise / Mix
+
+The switch at the top of the feed (also on the start screen) picks which clips play:
+
+- **Learn**: only the teaching clips (C clips: concept, derivation, equation, worked).
+- **Revise**: only the recall clips (R clips: question, countdown, answer).
+- **Mix**: both.
+
+It's remembered between visits and combines with Filters and Exam cram. Your progress is shared
+across all three, so a clip rated in Revise keeps its place when you switch back to Mix.
+
 Gestures: swipe **up/down** for next/previous, swipe **right = Got it**, swipe **left = Shaky**, tap to
 pause. **Undo** appears for a few seconds after each rating. On a computer: arrow keys,
-<kbd>Space</kbd>, <kbd>G</kbd>/<kbd>S</kbd>, <kbd>R</kbd> to replay.
+<kbd>Space</kbd>, <kbd>G</kbd>/<kbd>S</kbd>, <kbd>R</kbd> to replay, <kbd>M</kbd> to switch Mix / Learn / Revise.
