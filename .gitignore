@@ -1,0 +1,5 @@
+node_modules/
+# Source clip packs: run `npm run pack` to copy them into docs/clips/
+Shorts_*.zip
+Shorts_*/
+*.zip

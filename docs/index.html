@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Clip Scroller</title>
+<meta name="description" content="Revise with short vertical clips, scheduled by spaced repetition.">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Clips">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-stats" viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-replay" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 11v6M12 7.5v.01" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 12c2-4 4-4 6 0s4 4 6 0 4-4 6 0" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-timer" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 9v4l2.5 2M9.5 2.5h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  </defs>
+</svg>
+
+<!-- ============ FEED ============ -->
+<main id="feed" class="feed" aria-label="Clip feed">
+  <header class="topbar">
+    <button id="btnMenu" class="icon-btn" aria-label="Library and settings"><svg><use href="#i-menu"/></svg></button>
+    <div class="pills">
+      <span id="cramPill" class="pill pill-cram" hidden>Cram</span>
+      <span id="duePill" class="pill" hidden></span>
+      <span id="timerPill" class="pill" hidden><svg><use href="#i-timer"/></svg><span></span></span>
+    </div>
+    <button id="btnFilter" class="icon-btn" aria-label="Filters"><svg><use href="#i-filter"/></svg><span id="filterDot" class="dot" hidden></span></button>
+    <button id="btnStats" class="icon-btn" aria-label="Stats"><svg><use href="#i-stats"/></svg></button>
+  </header>
+
+  <div class="viewport">
+    <div id="stage" class="stage">
+      <video id="video" playsinline webkit-playsinline preload="auto" disablepictureinpicture></video>
+      <div id="placeholder" class="placeholder" hidden><span class="ph-strip"></span><span class="ph-title"></span></div>
+    </div>
+    <div id="gesture" class="gesture" aria-hidden="true"></div>
+    <div id="flash" class="flash" aria-hidden="true"><span class="flash-label"></span></div>
+    <div id="bigIcon" class="big-icon" aria-hidden="true"><svg><use href="#i-play"/></svg></div>
+    <div id="endOverlay" class="end-overlay" hidden>
+      <button id="btnReplayBig" class="replay-big"><svg><use href="#i-replay"/></svg>Watch again</button>
+      <p>How did that go? Swipe right for <b>Got it</b>, left for <b>Shaky</b>.</p>
+    </div>
+    <div id="emptyFilter" class="empty-filter" hidden>
+      <h2>No clips match</h2>
+      <p>Your filters (or exam cram) leave nothing to play.</p>
+      <button id="btnEmptyFilters" class="btn btn-primary">Change filters</button>
+    </div>
+  </div>
+
+  <div class="bottom">
+    <div class="info-row">
+      <button id="clipCard" class="clip-card" aria-label="Show clip notes">
+        <span class="cc-strip"></span>
+        <span class="cc-body">
+          <span class="cc-meta"><span class="cc-topic"></span><span class="cc-tags"></span></span>
+          <span class="cc-title"></span>
+        </span>
+      </button>
+      <button id="btnReplay" class="mini-btn" aria-label="Replay clip"><svg><use href="#i-replay"/></svg></button>
+      <button id="btnSpeed" class="mini-btn" aria-label="Playback speed"><b id="speedLabel">1×</b></button>
+      <button id="btnInfo" class="mini-btn" aria-label="Clip notes"><svg><use href="#i-info"/></svg></button>
+    </div>
+    <div class="progress"><div id="progressFill"></div></div>
+    <div id="rateBar" class="rate-bar">
+      <button id="btnShaky" class="rate rate-shaky"><svg><use href="#i-wave"/></svg>Shaky</button>
+      <button id="btnGot" class="rate rate-got"><svg><use href="#i-check"/></svg>Got it</button>
+    </div>
+  </div>
+</main>
+
+<!-- ============ WELCOME / START ============ -->
+<section id="welcome" class="welcome">
+  <div class="welcome-inner">
+    <div class="logo" aria-hidden="true"></div>
+    <h1>Clip Scroller</h1>
+    <p id="welcomeLead" class="lead">Revise with short clips, spaced out so you remember them.</p>
+    <p id="examLine" class="exam-line"></p>
+
+    <div id="welcomeNoClips" hidden>
+      <div id="siteOffer" class="card" hidden>
+        <p><b>Clips are available on this site.</b></p>
+        <button class="btn btn-primary btn-wide" data-action="site-import">Download clips</button>
+      </div>
+      <div class="card">
+        <p>Or import clips you have on this device: a zip of the clip folder, or the video files plus <code>manifest.json</code>.</p>
+        <label class="btn btn-wide"><input type="file" accept=".zip,application/zip" class="vh" data-import>Import a zip</label>
+        <label class="btn btn-wide"><input type="file" multiple accept="video/*,.mp4,.json,application/json,.zip" class="vh" data-import>Pick files</label>
+      </div>
+      <div class="import-status" data-import-status hidden><div class="bar"><div></div></div><p></p></div>
+    </div>
+
+    <div id="welcomeReady" hidden>
+      <p id="readyLine" class="ready-line"></p>
+      <div class="field">
+        <span class="field-label">Session timer</span>
+        <div class="seg" data-timer-seg>
+          <button data-min="0">Off</button><button data-min="10">10 min</button><button data-min="20">20 min</button><button data-min="30">30 min</button>
+        </div>
+      </div>
+      <button id="btnStart" class="btn btn-primary btn-start"><svg><use href="#i-play"/></svg>Start</button>
+      <div class="welcome-links">
+        <button class="link" data-open="filters">Filters</button>
+        <button class="link" data-open="stats">Stats</button>
+        <button class="link" data-open="library">Library</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ BREAK ============ -->
+<section id="breakScreen" class="break-screen" hidden>
+  <div class="break-inner">
+    <div class="break-ring" aria-hidden="true"></div>
+    <h2>Time for a break</h2>
+    <p id="breakSummary"></p>
+    <p class="muted">Stand up, look at something far away, drink some water. Spacing helps it stick.</p>
+    <button id="btnBreakMore" class="btn btn-primary btn-wide">Keep going for 10 more minutes</button>
+    <button id="btnBreakDone" class="btn btn-wide">Finish session</button>
+  </div>
+</section>
+
+<!-- ============ SHEETS ============ -->
+<div id="sheet-info" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="infoTitle">
+  <div class="sheet-backdrop" data-close></div>
+  <div class="sheet-panel">
+    <div class="sheet-head"><h2 id="infoTitle"></h2><button class="icon-btn" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+    <div id="infoBody" class="sheet-body"></div>
+  </div>
+</div>
+
+<div id="sheet-filters" class="sheet" hidden role="dialog" aria-modal="true" aria-label="Filters">
+  <div class="sheet-backdrop" data-close></div>
+  <div class="sheet-panel">
+    <div class="sheet-head"><h2>Filters</h2><button class="icon-btn" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+    <div class="sheet-body">
+      <label class="toggle-row">
+        <span><b>Exam cram</b><small id="cramHint">Tier A only, shorter review intervals.</small></span>
+        <input type="checkbox" id="cramToggle" class="switch">
+      </label>
+      <div id="filterGroups"></div>
+      <div class="sheet-foot">
+        <span id="filterCount" class="muted"></span>
+        <button id="btnClearFilters" class="btn btn-small">Clear filters</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="sheet-stats" class="sheet" hidden role="dialog" aria-modal="true" aria-label="Stats">
+  <div class="sheet-backdrop" data-close></div>
+  <div class="sheet-panel sheet-tall">
+    <div class="sheet-head"><h2>Stats</h2><button class="icon-btn" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+    <div id="statsBody" class="sheet-body"></div>
+  </div>
+</div>
+
+<div id="sheet-library" class="sheet" hidden role="dialog" aria-modal="true" aria-label="Library and settings">
+  <div class="sheet-backdrop" data-close></div>
+  <div class="sheet-panel sheet-tall">
+    <div class="sheet-head"><h2>Library</h2><button class="icon-btn" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+    <div class="sheet-body">
+      <section class="group">
+        <h3>Clips</h3>
+        <p id="libSummary"></p>
+        <p id="libStorage" class="muted small"></p>
+        <div id="libSiteRow" hidden><button class="btn btn-primary btn-wide" data-action="site-import">Download clips from this site</button></div>
+        <div class="btn-row">
+          <label class="btn"><input type="file" accept=".zip,application/zip" class="vh" data-import>Import zip</label>
+          <label class="btn"><input type="file" multiple accept="video/*,.mp4,.json,application/json,.zip" class="vh" data-import>Pick files</label>
+          <label class="btn" id="folderBtn"><input type="file" webkitdirectory multiple class="vh" data-import>Pick folder</label>
+        </div>
+        <p class="muted small">Re-importing adds new clips and updates notes; your progress is kept.</p>
+        <div class="import-status" data-import-status hidden><div class="bar"><div></div></div><p></p></div>
+      </section>
+      <section class="group">
+        <h3>Study</h3>
+        <label class="field-row"><span>Exam date</span><input type="date" id="examDate"></label>
+        <div class="field">
+          <span class="field-label">Session timer</span>
+          <div class="seg" data-timer-seg>
+            <button data-min="0">Off</button><button data-min="10">10</button><button data-min="20">20</button><button data-min="30">30</button>
+          </div>
+        </div>
+      </section>
+      <section class="group">
+        <h3>Back up progress</h3>
+        <div class="btn-row">
+          <button id="btnExport" class="btn">Export progress</button>
+          <label class="btn"><input type="file" accept=".json,application/json" class="vh" id="progressFile">Import progress</label>
+        </div>
+      </section>
+      <section class="group danger">
+        <h3>Reset</h3>
+        <div class="btn-row">
+          <button id="btnResetProgress" class="btn btn-danger">Reset progress</button>
+          <button id="btnDeleteClips" class="btn btn-danger">Delete all clips</button>
+        </div>
+      </section>
+      <p class="muted small center" id="appVersion"></p>
+    </div>
+  </div>
+</div>
+
+<div id="sheet-confirm" class="sheet sheet-center" hidden role="alertdialog" aria-modal="true" aria-labelledby="confirmText">
+  <div class="sheet-backdrop" data-close></div>
+  <div class="sheet-panel">
+    <div class="sheet-body">
+      <p id="confirmText"></p>
+      <div class="btn-row end">
+        <button class="btn" data-close>Cancel</button>
+        <button id="confirmOk" class="btn btn-danger">OK</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden><span class="toast-text"></span><button class="toast-btn" hidden></button></div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
