@@ -117,7 +117,8 @@ export async function importFromSite(manifest, existing, onProgress) {
     force: true,
     size: c.size || 0,
     load: async () => {
-      const res = await fetch(`clips/${encodeURIComponent(basename(c.file))}`);
+      // no-cache: revalidate, so a clip replaced under the same name is never served stale.
+      const res = await fetch(`clips/${encodeURIComponent(basename(c.file))}`, { cache: 'no-cache' });
       if (!res.ok) throw new Error(`download failed (${res.status})`);
       const blob = await res.blob();
       return blob.type.startsWith('video/') ? blob : new Blob([blob], { type: videoType(c.file) });

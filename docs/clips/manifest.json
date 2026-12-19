@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generated": "2026-12-19T14:52:52.997Z",
+  "generated": "2026-12-19T17:45:53.148Z",
   "clips": [
     {
       "id": "T01_C01",
@@ -552,13 +552,13 @@
       "core": true,
       "tier": "A",
       "difficulty": 2,
-      "duration_s": 43,
+      "duration_s": 47.5,
       "title": "reading the CF chart",
       "summary": "C_F vs area ratio chart: ideal expansion (pe = pa) is the peak of the pc/pa curve; in vacuum use the infinity curve.",
       "takeaway": "Ideal = peak of the pc/pa curve",
       "recall_question": "",
       "recall_answer": "",
-      "size": 1801114
+      "size": 1958527
     },
     {
       "id": "T03_C04",

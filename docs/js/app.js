@@ -714,12 +714,12 @@ function renderSiteOffer() {
   row.hidden = !missing.length;
   if (missing.length) {
     const mb = missing.reduce((a, c) => a + (c.size || 0), 0);
-    $('button', row).textContent = `Download ${missing.length} new clip${missing.length === 1 ? '' : 's'} from this site${mb ? ` (${fmtMB(mb)})` : ''}`;
+    $('button', row).textContent = `Download ${missing.length} new or updated clip${missing.length === 1 ? '' : 's'} from this site${mb ? ` (${fmtMB(mb)})` : ''}`;
   }
   $('#siteOffer').hidden = !missing.length;
   if (missing.length) {
     const mb = missing.reduce((a, c) => a + (c.size || 0), 0);
-    $('#siteOffer button').textContent = `Download ${missing.length} clips${mb ? ` (${fmtMB(mb)})` : ''}`;
+    $('#siteOffer button').textContent = `Download ${missing.length} clip${missing.length === 1 ? '' : 's'}${mb ? ` (${fmtMB(mb)})` : ''}`;
   }
 }
 
