@@ -38,7 +38,7 @@
   <header class="topbar">
     <button id="btnMenu" class="icon-btn" aria-label="Library and settings"><svg><use href="#i-menu"/></svg></button>
     <div class="top-mid">
-      <div class="mode-seg" data-mode-wrap role="radiogroup" aria-label="Feed"><button data-mode="mix" role="radio">Mix</button><button data-mode="learn" role="radio">Learn</button><button data-mode="revise" role="radio">Revise</button></div>
+      <div class="mode-seg" data-mode-wrap role="radiogroup" aria-label="Feed"><button data-mode="mix" role="radio">Mix</button><button data-mode="learn" role="radio">Learn</button><button data-mode="revise" role="radio">Revise</button><button data-mode="equations" role="radio"><span class="lbl-long">Equations</span><span class="lbl-short">Eqns</span></button></div>
       <div class="pills">
       <span id="cramPill" class="pill pill-cram" hidden>Cram</span>
       <span id="duePill" class="pill" hidden></span>
@@ -63,7 +63,7 @@
     </div>
     <div id="emptyFilter" class="empty-filter" hidden>
       <h2>No clips match</h2>
-      <p>Your filters, feed mode or exam cram leave nothing to play.</p>
+      <p>Your topics, filters, feed mode or exam cram leave nothing to play.</p>
       <button id="btnEmptyFilters" class="btn btn-primary">Change filters</button>
     </div>
   </div>
@@ -114,8 +114,12 @@
       <p id="readyLine" class="ready-line"></p>
       <div class="field" data-mode-wrap>
         <span class="field-label">Feed</span>
-        <div class="seg mode-seg" role="radiogroup" aria-label="Feed"><button data-mode="mix" role="radio">Mix</button><button data-mode="learn" role="radio">Learn</button><button data-mode="revise" role="radio">Revise</button></div>
-        <small class="muted mode-hint">Learn: teaching clips. Revise: recall questions only. Mix: both.</small>
+        <div class="seg mode-seg" role="radiogroup" aria-label="Feed"><button data-mode="mix" role="radio">Mix</button><button data-mode="learn" role="radio">Learn</button><button data-mode="revise" role="radio">Revise</button><button data-mode="equations" role="radio"><span class="lbl-long">Equations</span><span class="lbl-short">Eqns</span></button></div>
+        <small class="muted mode-hint">Learn: teaching clips. Revise: recall questions and equation sets. Equations: equation sets only.</small>
+      </div>
+      <div class="field" data-topic-picker>
+        <span class="field-label field-label-row">Topics <span><button class="link" data-topics-all="on">All</button> · <button class="link" data-topics-all="off">None</button></span></span>
+        <div class="chips chips-compact"></div>
       </div>
       <div class="field">
         <span class="field-label">Session timer</span>
@@ -163,6 +167,14 @@
         <span><b>Exam cram</b><small id="cramHint">Tier A only, shorter review intervals.</small></span>
         <input type="checkbox" id="cramToggle" class="switch">
       </label>
+      <label class="toggle-row" id="coreRow">
+        <span><b>Core only</b><small id="coreHint">The must-watch set.</small></span>
+        <input type="checkbox" id="coreToggle" class="switch">
+      </label>
+      <div class="field" data-topic-picker>
+        <span class="field-label field-label-row">Topics <span><button class="link" data-topics-all="on">All</button> · <button class="link" data-topics-all="off">None</button></span></span>
+        <div class="chips"></div>
+      </div>
       <div id="filterGroups"></div>
       <div class="sheet-foot">
         <span id="filterCount" class="muted"></span>

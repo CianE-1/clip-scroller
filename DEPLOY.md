@@ -29,7 +29,7 @@ Every `git push` to `main` republishes it within a minute or two.
 ## 3. Install it on your Samsung (Android)
 
 1. Open **https://ciane-1.github.io/clip-scroller/** in **Chrome** on the phone.
-2. Tap **Download clips** (about 47 MB, so Wi-Fi is best).
+2. Tap **Download clips** (about 139 MB, so Wi-Fi is best).
 3. Tap Chrome's **⋮** menu, then **Add to Home screen → Install**. Clip Scroller now opens full screen
    from its own icon and works offline.
 4. Open it from the icon and tap **Start**.
@@ -88,7 +88,7 @@ spread out your sessions.
 
 - **Shaky**: the clip comes back after 3–5 other clips.
 - **Got it**: the gap doubles with each Got it in a row. With *N* clips in the feed it's about
-  *N*/3, then 2*N*/3, 4*N*/3, capped at 2*N* (at least 6 clips, and ±15% random). With 24 clips that's
+  *N*/3, then 2*N*/3, 4*N*/3, capped at 2*N* (at least 6 clips, and ±15% random). For example, with 24 clips that's
   roughly 8 → 16 → 32 → 48 clips, so even mastered clips keep coming round to be rewatched.
   The gaps grow as you add more clips. A Shaky resets the clip to the short gaps.
 - **Why these numbers**: retrieval-practice research finds that the size of the gaps matters most
@@ -107,17 +107,23 @@ spread out your sessions.
 - The same clip never plays twice in a row, and the next clip comes from a different topic whenever
   one is available.
 
-## Learn / Revise / Mix
+## Feed modes, topics and core
 
 The switch at the top of the feed (also on the start screen) picks which clips play:
 
+- **Mix**: everything.
 - **Learn**: only the teaching clips (C clips: concept, derivation, equation, worked).
-- **Revise**: only the recall clips (R clips: question, countdown, answer).
-- **Mix**: both.
+- **Revise**: the test-yourself clips: quick recall (R) and equation sets (E).
+- **Equations** ("Eqns" on narrow phones): equation sets only, for a quick formula drill.
 
-It's remembered between visits and combines with Filters and Exam cram. Your progress is shared
-across all three, so a clip rated in Revise keeps its place when you switch back to Mix.
+**Topics**: tap a topic on the start screen or in Filters to switch it off or on (All / None for
+everything). Topics you add later start switched on.
+
+**Core only** (in Filters, on by default) keeps the must-watch set the pack marks as core.
+
+All of these are remembered and combine with each other and with Exam cram. Your progress is
+shared across them, so a clip rated in one mode keeps its place in the others.
 
 Gestures: swipe **up/down** for next/previous, swipe **right = Got it**, swipe **left = Shaky**, tap to
 pause. **Undo** appears for a few seconds after each rating. On a computer: arrow keys,
-<kbd>Space</kbd>, <kbd>G</kbd>/<kbd>S</kbd>, <kbd>R</kbd> to replay, <kbd>M</kbd> to switch Mix / Learn / Revise.
+<kbd>Space</kbd>, <kbd>G</kbd>/<kbd>S</kbd>, <kbd>R</kbd> to replay, <kbd>M</kbd> to switch feed mode.

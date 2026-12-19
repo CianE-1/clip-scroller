@@ -65,6 +65,22 @@ code { font-size: .9em; background: var(--surface-2); padding: 1px 5px; border-r
 .pill { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-variant-numeric: tabular-nums; }
 .pill svg { width: 13px; height: 13px; }
 .mode-hint { font-size: 12px; margin-top: -2px; }
+.mode-seg .lbl-short { display: none; }
+@media (max-width: 460px) {
+  .top-mid .mode-seg button { padding: 0 8px; }
+  .top-mid .mode-seg .lbl-long { display: none; }
+  .top-mid .mode-seg .lbl-short { display: inline; }
+}
+@media (max-width: 370px) {
+  .top-mid .mode-seg button { padding: 0 6px; font-size: 12.5px; }
+  .topbar .icon-btn { width: 40px; }
+}
+.field-label-row { display: flex; justify-content: space-between; align-items: baseline; }
+.field-label-row .link { font-size: 13px; }
+.chips-compact { justify-content: center; gap: 6px; }
+.chips-compact .chip { min-height: 34px; padding: 4px 11px; font-size: 13px; }
+.topic-chip:not(.on) { opacity: .55; }
+.topic-chip:not(.on) .sw { background: transparent !important; border: 2px solid var(--c); box-sizing: border-box; }
 .pill-cram { background: #7c2d12; border-color: #f97316; }
 
 .bottom { flex: none; padding: 8px 12px calc(var(--safe-bottom) + 10px); }

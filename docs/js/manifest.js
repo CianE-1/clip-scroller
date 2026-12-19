@@ -1,7 +1,16 @@
 // Manifest + file-name parsing. Pure functions (tested).
 // File names: T<topic>_<C|R><nn>_<type>_<slug>_tier<A|B>_d<1-3>_<seconds>s.mp4
 
-export const TYPES = ['concept', 'derivation', 'equation', 'worked', 'recall'];
+export const TYPES = ['concept', 'derivation', 'equation', 'worked', 'recall', 'eqset'];
+export const TYPE_LABELS = { eqset: 'Equation set' };
+export const typeLabel = (t) => TYPE_LABELS[t] || (t ? t.charAt(0).toUpperCase() + t.slice(1) : '');
+
+/** core: true/false from JSON or CSV ("true", "1", "yes"); undefined when the pack has no core tag. */
+export function parseCore(v) {
+  if (v === undefined || v === null || v === '') return undefined;
+  if (typeof v === 'boolean') return v;
+  return /^(true|1|yes|y)$/i.test(String(v).trim());
+}
 export const PALETTE = ['#f8961e', '#4cc9f0', '#90be6d', '#f94144', '#b388ff', '#f9c74f', '#43aa8b', '#ff70a6', '#4d96ff', '#ffd166'];
 
 const NAME_RE = /^T(\d+)_([A-Za-z])(\d+)_([a-z]+)_(.+)_tier([A-Za-z])_d(\d+)_(\d+(?:\.\d+)?)s\.mp4$/i;
@@ -57,6 +66,7 @@ export function normalizeEntry(entry = {}, fileName = entry.file, topicInfo = ne
     takeaway: String(entry.takeaway || ''),
     recall_question: String(entry.recall_question || ''),
     recall_answer: String(entry.recall_answer || ''),
+    ...(parseCore(entry.core) !== undefined ? { core: parseCore(entry.core) } : {}),
   };
 }
 

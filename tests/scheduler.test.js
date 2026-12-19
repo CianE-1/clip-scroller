@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CONFIG, createProgress, pickNext, recordServed, rate, applyFilters, isRecall, matchesMode,
+  CONFIG, createProgress, pickNext, recordServed, rate, applyFilters, isRecall, matchesMode, isEqset, availableModes, clipWeight,
   peekCard, countDue, isNew, describeNext, targetGap, migrateProgress,
 } from '../docs/js/scheduler.js';
 import { computeStreak, computeStats, cardMastery, daysUntil } from '../docs/js/stats.js';
@@ -320,6 +320,32 @@ test('learn and revise modes split teaching clips from recall clips', () => {
   const seq = simulate(revise, p, 60, { rater: (c, i) => (i % 5 === 0 ? 'shaky' : 'got') });
   assert.ok(seq.every((s) => isRecall(s)));
   assert.ok(seq.every((s, i) => i === 0 || s.id !== seq[i - 1].id));
+});
+
+test('equation sets: revise and equations modes, weighting, core only and hidden topics', () => {
+  const clips = [
+    { id: 'T01_C01', topic: 1, type: 'concept', tier: 'A', difficulty: 1, core: true },
+    { id: 'T01_C02', topic: 1, type: 'worked', tier: 'B', difficulty: 2, core: false },
+    { id: 'T01_E01', topic: 1, type: 'eqset', tier: 'A', difficulty: 2, core: true },
+    { id: 'T01_R01', topic: 1, type: 'recall', tier: 'A', difficulty: 1, core: true },
+    { id: 'T02_C01', topic: 2, type: 'concept', tier: 'A', difficulty: 1, core: true },
+    { id: 'T02_E01', topic: 2, type: 'eqset', tier: 'B', difficulty: 3, core: false },
+  ];
+  const ids = (opts) => applyFilters(clips, {}, opts).map((c) => c.id).join(',');
+  assert.equal(ids({ mode: 'learn' }), 'T01_C01,T01_C02,T02_C01');
+  assert.equal(ids({ mode: 'revise' }), 'T01_E01,T01_R01,T02_E01');
+  assert.equal(ids({ mode: 'equations' }), 'T01_E01,T02_E01');
+  assert.equal(ids({ coreOnly: true }), 'T01_C01,T01_E01,T01_R01,T02_C01');
+  assert.equal(ids({ hiddenTopics: [1] }), 'T02_C01,T02_E01');
+  assert.equal(ids({ hiddenTopics: ['2'], mode: 'equations', coreOnly: true }), 'T01_E01');
+  assert.equal(ids({ hiddenTopics: [1, 2] }), '');
+  // Packs without a core tag are not emptied by "core only".
+  assert.equal(applyFilters([{ id: 'T09_C01', topic: 9, type: 'concept', tier: 'A' }], {}, { coreOnly: true }).length, 1);
+  assert.ok(isEqset({ id: 'T05_E03', type: '' }));
+  assert.deepEqual(availableModes(clips), ['mix', 'learn', 'revise', 'equations']);
+  assert.deepEqual(availableModes(clips.filter((c) => c.type !== 'eqset')), ['mix', 'learn', 'revise']);
+  assert.equal(clipWeight(clips[2]), clipWeight({ ...clips[2], type: 'recall', id: 'T01_R09' }));
+  assert.ok(clipWeight(clips[2]) > clipWeight(clips[0]));
 });
 
 test('daily streak counts consecutive days, allowing today to be empty', () => {

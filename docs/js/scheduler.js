@@ -29,7 +29,7 @@ export const CONFIG = {
   capMultiple: 2, // gaps never exceed 2× the pool size...
   minCap: 24, // ...(or 24 clips for small pools)
   cramFactor: 0.6, // exam cram: gaps 40% shorter
-  recallFactor: 0.8, // recall clips come back 20% sooner
+  recallFactor: 0.8, // retrieval clips (recall + equation sets) come back 20% sooner
   tierBFactor: 1.4, // "good to know" clips come back 40% later
   jitter: 0.15, // ±15% so clips don't move in lockstep
   maxBox: 10,
@@ -82,7 +82,7 @@ export function targetGap(card, clip = {}, { poolSize = 20, cram = false } = {})
     gap = Math.min(base * CONFIG.growth ** (Math.max(1, card.box) - 1), cap);
     gap *= card.jitter || 1;
   }
-  if (clip.type === 'recall') gap *= CONFIG.recallFactor;
+  if (isRetrieval(clip)) gap *= CONFIG.recallFactor;
   if (clip.tier === 'B') gap *= CONFIG.tierBFactor;
   if (cram) gap *= CONFIG.cramFactor;
   return Math.max(CONFIG.shakyGapMax + 1, Math.round(gap));
@@ -98,34 +98,64 @@ export const isLearning = (card, pos) =>
   card.reps > 0 && card.last === 'shaky' && clipsSince(card, pos) >= (card.shakyGap || CONFIG.shakyGapMin);
 
 /** Filters: each list empty = no restriction. Cram limits to tier A. */
-/** Recall (R) clips test you; everything else (C clips) teaches. */
+/** Quick recall (R) clips: question, countdown, answer. */
 export function isRecall(clip) {
   return clip.type === 'recall' || /_R\d+$/i.test(String(clip.id));
 }
 
-/** Feed modes: 'mix' = everything, 'learn' = teaching clips, 'revise' = recall clips. */
-export const MODES = ['mix', 'learn', 'revise'];
+/** Equation-set (E) clips: which equations does this question part need? */
+export function isEqset(clip) {
+  return clip.type === 'eqset' || /_E\d+$/i.test(String(clip.id));
+}
+
+/** Clips that test you (retrieval practice) rather than teach. */
+export function isRetrieval(clip) {
+  return isRecall(clip) || isEqset(clip);
+}
+
+/**
+ * Feed modes: 'mix' = everything, 'learn' = teaching (C) clips,
+ * 'revise' = recall and equation-set clips, 'equations' = equation sets only.
+ */
+export const MODES = ['mix', 'learn', 'revise', 'equations'];
 
 export function matchesMode(clip, mode = 'mix') {
-  if (mode === 'learn') return !isRecall(clip);
-  if (mode === 'revise') return isRecall(clip);
+  if (mode === 'learn') return !isRetrieval(clip);
+  if (mode === 'revise') return isRetrieval(clip);
+  if (mode === 'equations') return isEqset(clip);
   return true;
 }
 
-export function applyFilters(clips, filters = {}, cram = false, mode = 'mix') {
+/** Modes that would play at least one of these clips (mix always). */
+export function availableModes(clips) {
+  return MODES.filter((m) => m === 'mix' || clips.some((c) => matchesMode(c, m)));
+}
+
+/**
+ * Narrow the clip list to what the feed may play.
+ * filters: { topics, types, tiers, difficulties } (multi-select; empty = all)
+ * opts: { cram, mode, coreOnly, hiddenTopics }. A boolean opts means cram (old signature).
+ * coreOnly keeps clips with core !== false, so packs without the tag are unaffected.
+ */
+export function applyFilters(clips, filters = {}, opts = {}, legacyMode) {
+  if (typeof opts === 'boolean') opts = { cram: opts, mode: legacyMode };
+  const { cram = false, mode = 'mix', coreOnly = false, hiddenTopics = [] } = opts;
+  const hidden = new Set(hiddenTopics.map(String));
   const has = (list, v) => !list || !list.length || list.map(String).includes(String(v));
   return clips.filter((c) =>
     has(filters.topics, c.topic) &&
+    !hidden.has(String(c.topic)) &&
     has(filters.types, c.type) &&
     has(filters.tiers, c.tier) &&
     has(filters.difficulties, c.difficulty) &&
     (!cram || c.tier === 'A') &&
+    (!coreOnly || c.core !== false) &&
     matchesMode(c, mode));
 }
 
 export function clipWeight(clip) {
   let w = 1;
-  if (clip.type === 'recall') w *= CONFIG.weights.recall;
+  if (isRetrieval(clip)) w *= CONFIG.weights.recall;
   if (clip.tier === 'A') w *= CONFIG.weights.tierA;
   return w;
 }

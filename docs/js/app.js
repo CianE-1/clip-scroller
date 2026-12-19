@@ -1,11 +1,11 @@
 import {
-  createProgress, pickNext, recordServed, rate, applyFilters, peekCard, countDue, isRecall, MODES,
+  createProgress, pickNext, recordServed, rate, applyFilters, peekCard, countDue, availableModes, MODES,
   describeNext, getCard, dayKey, migrateProgress,
 } from './scheduler.js';
 import { computeStats, daysUntil } from './stats.js';
 import { getAllMeta, videoKeys, getVideo, clearAll, storageInfo } from './db.js';
 import { importFiles, fetchSiteManifest, importFromSite } from './importer.js';
-import { TYPES } from './manifest.js';
+import { TYPES, typeLabel } from './manifest.js';
 
 const APP_VERSION = '1.0.0';
 const SPEEDS = [0.75, 1, 1.25, 1.5];
@@ -15,7 +15,9 @@ const DEFAULT_SETTINGS = {
   speed: 1,
   filters: { topics: [], types: [], tiers: [], difficulties: [] },
   cram: false,
-  mode: 'mix', // 'mix' | 'learn' | 'revise'
+  mode: 'mix', // 'mix' | 'learn' | 'revise' | 'equations'
+  coreOnly: true, // only clips tagged core (when the pack tags them)
+  hiddenTopics: [], // topics switched off; new topics start switched on
   timerMin: 0,
   examDate: '2027-01-15',
 };
@@ -44,6 +46,7 @@ const S = {
 };
 S.settings.filters = { ...DEFAULT_SETTINGS.filters, ...S.settings.filters };
 if (!MODES.includes(S.settings.mode)) S.settings.mode = 'mix';
+if (!Array.isArray(S.settings.hiddenTopics)) S.settings.hiddenTopics = [];
 
 function loadJSON(key, fallback) {
   try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch { return fallback; }
@@ -52,11 +55,17 @@ function saveProgress() { try { localStorage.setItem(LS_PROGRESS, JSON.stringify
 function saveSettings() { try { localStorage.setItem(LS_SETTINGS, JSON.stringify(S.settings)); } catch { /* ignore */ } }
 
 const schedOpts = () => ({ now: Date.now(), cram: S.settings.cram });
-const modeAvailable = () => S.clips.some(isRecall) && S.clips.some((c) => !isRecall(c));
-const activeMode = () => (modeAvailable() ? S.settings.mode : 'mix');
-const eligible = () => applyFilters(S.clips, S.settings.filters, S.settings.cram, activeMode());
+const modes = () => availableModes(S.clips);
+const modeAvailable = () => modes().length > 1;
+const activeMode = () => (modes().includes(S.settings.mode) ? S.settings.mode : 'mix');
+const coreAvailable = () => S.clips.some((c) => c.core === false);
+const coreOn = () => coreAvailable() && S.settings.coreOnly;
+const filterOpts = () => ({ cram: S.settings.cram, mode: activeMode(), coreOnly: coreOn(), hiddenTopics: S.settings.hiddenTopics });
+const eligible = () => applyFilters(S.clips, S.settings.filters, filterOpts());
+const topicList = () => [...new Map(S.clips.map((c) => [c.topic, c])).values()].sort((a, b) => a.topic - b.topic);
+const topicOn = (t) => !S.settings.hiddenTopics.map(String).includes(String(t));
 const current = () => (S.idx >= 0 ? S.byId.get(S.history[S.idx]?.id) : null);
-const filtersActive = () => Object.values(S.settings.filters).some((l) => l.length);
+const filtersActive = () => Object.values(S.settings.filters).some((l) => l.length) || S.settings.hiddenTopics.length > 0;
 
 // ---------------------------------------------------------------- elements
 const video = $('#video');
@@ -70,6 +79,13 @@ async function loadLibrary() {
   S.allMeta = new Map(metas.map((m) => [m.id, { ...m, hasVideo: have.has(m.id) }]));
   S.clips = metas.filter((m) => have.has(m.id)).sort((a, b) => String(a.id).localeCompare(String(b.id), undefined, { numeric: true }));
   S.byId = new Map(S.clips.map((c) => [c.id, c]));
+  // Older versions stored chosen topics in filters.topics; topics are now switched off instead.
+  const chosen = S.settings.filters.topics || [];
+  if (chosen.length && S.clips.length) {
+    S.settings.hiddenTopics = topicList().map((c) => c.topic).filter((t) => !chosen.map(String).includes(String(t)));
+    S.settings.filters.topics = [];
+    saveSettings();
+  }
 }
 
 // ---------------------------------------------------------------- feed navigation
@@ -204,7 +220,7 @@ function setCard(clip, reason) {
   card.hidden = false;
   card.style.setProperty('--topic', clip.topic_color);
   $('.cc-topic', card).textContent = `T${clip.topic} · ${clip.topic_name}`;
-  $('.cc-tags', card).textContent = [clip.type, `Tier ${clip.tier}`, REASON_LABEL[reason]].filter(Boolean).join(' · ');
+  $('.cc-tags', card).textContent = [typeLabel(clip.type).toLowerCase(), `Tier ${clip.tier}`, REASON_LABEL[reason]].filter(Boolean).join(' · ');
   $('.cc-title', card).textContent = clip.title;
 }
 
@@ -325,7 +341,7 @@ function flashRate(rating) {
     else if (k === 'ArrowRight' || k === 'g') doRate('got');
     else if (k === 'ArrowLeft' || k === 's') doRate('shaky');
     else if (k === 'r') replay();
-    else if (k === 'm') setMode(MODES[(MODES.indexOf(activeMode()) + 1) % MODES.length]);
+    else if (k === 'm') { const m = modes(); setMode(m[(m.indexOf(activeMode()) + 1) % m.length]); }
   });
 })();
 
@@ -445,7 +461,7 @@ function openInfo() {
   body.innerHTML = `
     <div class="tags">
       <span class="tag tag-topic">T${esc(clip.topic)} · ${esc(clip.topic_name)}</span>
-      <span class="tag tag-type">${esc(clip.type)}</span>
+      <span class="tag tag-type">${esc(typeLabel(clip.type))}</span>
       <span class="tag">Tier ${esc(clip.tier)} ${clip.tier === 'A' ? '(must know)' : '(good to know)'}</span>
       <span class="tag">Difficulty ${esc(clip.difficulty)}</span>
     </div>
@@ -461,11 +477,11 @@ function openInfo() {
 
 // ---------------------------------------------------------------- filters sheet
 let filtersSnapshot = '';
+const poolKey = () => JSON.stringify([S.settings.filters, S.settings.cram, S.settings.coreOnly, S.settings.hiddenTopics]);
 
 function renderFilters() {
-  filtersSnapshot = JSON.stringify([S.settings.filters, S.settings.cram]);
+  filtersSnapshot = poolKey();
   const f = S.settings.filters;
-  const topics = [...new Map(S.clips.map((c) => [c.topic, c])).values()].sort((a, b) => a.topic - b.topic);
   const types = TYPES.filter((t) => S.clips.some((c) => c.type === t)).concat([...new Set(S.clips.map((c) => c.type))].filter((t) => !TYPES.includes(t)));
   const tiers = [...new Set(S.clips.map((c) => c.tier))].sort();
   const diffs = [...new Set(S.clips.map((c) => c.difficulty))].sort();
@@ -476,11 +492,15 @@ function renderFilters() {
         ${it.color ? `<span class="sw" style="background:${esc(it.color)}"></span>` : ''}${esc(it.label)} <small>${count(key, it.value)}</small></button>`).join('')}
     </div></div>`;
   $('#filterGroups').innerHTML =
-    group('Topic', 'topic', 'topics', topics.map((c) => ({ value: c.topic, label: `T${c.topic} ${c.topic_name}`, color: c.topic_color }))) +
-    group('Type', 'type', 'types', types.map((t) => ({ value: t, label: t.charAt(0).toUpperCase() + t.slice(1) }))) +
+    group('Type', 'type', 'types', types.map((t) => ({ value: t, label: typeLabel(t) }))) +
     group('Tier', 'tier', 'tiers', tiers.map((t) => ({ value: t, label: `Tier ${t}` }))) +
     group('Difficulty', 'difficulty', 'difficulties', diffs.map((d) => ({ value: d, label: `${'●'.repeat(d)}${'○'.repeat(Math.max(0, 3 - d))}` })));
   $('#cramToggle').checked = S.settings.cram;
+  $('#coreRow').hidden = !coreAvailable();
+  $('#coreToggle').checked = S.settings.coreOnly;
+  const nCore = S.clips.filter((c) => c.core !== false).length;
+  $('#coreHint').textContent = `The must-watch set: ${nCore} of ${S.clips.length} clips.`;
+  renderTopicPickers();
   const d = daysUntil(S.settings.examDate);
   $('#cramHint').textContent = `Tier A only, shorter review intervals.${d != null && d >= 0 ? ` Exam in ${d} day${d === 1 ? '' : 's'}.` : ''}`;
   updateFilterCount();
@@ -505,6 +525,13 @@ $('#filterGroups').addEventListener('click', (e) => {
   updateFilterCount();
   updateChrome();
 });
+$('#coreToggle').addEventListener('change', (e) => {
+  S.settings.coreOnly = e.target.checked;
+  saveSettings();
+  renderTopicPickers();
+  updateFilterCount();
+  updateChrome();
+});
 $('#cramToggle').addEventListener('change', (e) => {
   S.settings.cram = e.target.checked;
   saveSettings();
@@ -513,14 +540,55 @@ $('#cramToggle').addEventListener('change', (e) => {
 });
 $('#btnClearFilters').addEventListener('click', () => {
   S.settings.filters = { topics: [], types: [], tiers: [], difficulties: [] };
+  S.settings.hiddenTopics = [];
   saveSettings();
   renderFilters();
   updateChrome();
 });
 
 function onFiltersClosed() {
-  if (JSON.stringify([S.settings.filters, S.settings.cram]) === filtersSnapshot) return;
+  if (poolKey() === filtersSnapshot) return;
   poolChanged();
+}
+
+// ---------------------------------------------------------------- topic pickers
+// Used on the start screen and in Filters. Every topic is on until you switch it off,
+// so topics added later show up automatically.
+function renderTopicPickers() {
+  const base = applyFilters(S.clips, S.settings.filters, { ...filterOpts(), hiddenTopics: [] });
+  const topics = topicList();
+  const html = topics.map((c) => {
+    const n = base.filter((x) => x.topic === c.topic).length;
+    return `<button class="chip topic-chip ${topicOn(c.topic) ? 'on' : ''}" data-topic="${esc(c.topic)}" style="--c:${esc(c.topic_color)}" aria-pressed="${topicOn(c.topic)}">
+      <span class="sw" style="background:${esc(c.topic_color)}"></span>T${esc(c.topic)} ${esc(c.topic_name)} <small>${n}</small></button>`;
+  }).join('');
+  for (const el of $$('[data-topic-picker]')) {
+    $('.chips', el).innerHTML = html;
+    el.hidden = topics.length < 2;
+  }
+}
+
+function setHiddenTopics(list) {
+  S.settings.hiddenTopics = list;
+  saveSettings();
+  renderTopicPickers();
+  if ($('#sheet-filters').hidden === false) updateFilterCount();
+  updateChrome();
+  // From the start screen apply now; from Filters apply when the sheet closes.
+  if (!openSheetId()) poolChanged();
+}
+
+for (const el of $$('[data-topic-picker]')) {
+  el.addEventListener('click', (e) => {
+    const all = e.target.closest('[data-topics-all]');
+    if (all) { setHiddenTopics(all.dataset.topicsAll === 'on' ? [] : topicList().map((c) => c.topic)); return; }
+    const chip = e.target.closest('.topic-chip');
+    if (!chip) return;
+    const t = Number(chip.dataset.topic);
+    const hidden = S.settings.hiddenTopics.filter((x) => String(x) !== String(t));
+    if (topicOn(t)) hidden.push(t);
+    setHiddenTopics(hidden);
+  });
 }
 
 /** The set of playable clips changed (filters, cram or feed mode). */
@@ -538,18 +606,22 @@ function poolChanged() {
 }
 
 // ---------------------------------------------------------------- feed mode
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const MODE_TOAST = {
-  mix: (n) => `Mix · all ${n} clip${n === 1 ? '' : 's'}`,
-  learn: (n) => `Learn · ${n} teaching clip${n === 1 ? '' : 's'}`,
-  revise: (n) => `Revise · ${n} recall clip${n === 1 ? '' : 's'}`,
+  mix: (n) => `Mix · all ${plural(n, 'clip')}`,
+  learn: (n) => `Learn · ${plural(n, 'teaching clip')}`,
+  revise: (n) => `Revise · ${plural(n, 'test-yourself clip')}`,
+  equations: (n) => `Equations · ${plural(n, 'equation set')}`,
 };
 
 function syncModeSeg() {
   const show = modeAvailable();
+  const avail = modes();
   for (const wrap of $$('[data-mode-wrap]')) wrap.hidden = !show;
   for (const seg of $$('.mode-seg')) {
     for (const b of $$('button', seg)) {
       const on = b.dataset.mode === activeMode();
+      b.hidden = !avail.includes(b.dataset.mode);
       b.classList.toggle('on', on);
       b.setAttribute('aria-checked', String(on));
     }
@@ -557,11 +629,12 @@ function syncModeSeg() {
 }
 
 function setMode(mode) {
-  if (!MODES.includes(mode) || !modeAvailable() || mode === S.settings.mode) return;
+  if (!modes().includes(mode) || mode === activeMode()) return;
   S.settings.mode = mode;
   saveSettings();
   syncModeSeg();
   updateChrome();
+  renderTopicPickers();
   poolChanged();
   toast(MODE_TOAST[mode](eligible().length), { ms: 1600 });
 }
@@ -760,6 +833,7 @@ $('#progressFile').addEventListener('change', async (e) => {
     S.progress = migrateProgress(data.progress);
     if (data.settings) {
       S.settings = { ...DEFAULT_SETTINGS, ...data.settings, filters: { ...DEFAULT_SETTINGS.filters, ...(data.settings.filters || {}) } };
+      if (!Array.isArray(S.settings.hiddenTopics)) S.settings.hiddenTopics = [];
       saveSettings();
     }
     saveProgress();
@@ -906,11 +980,12 @@ function refreshWelcome() {
     const pool = eligible();
     const due = countDue(pool, S.progress, schedOpts());
     const unseen = pool.filter((c) => { const k = peekCard(S.progress, c.id); return !k.views && !k.reps; }).length;
-    $('#readyLine').textContent = `${pool.length} clip${pool.length === 1 ? '' : 's'}${activeMode() !== 'mix' ? ` (${activeMode()})` : pool.length !== S.clips.length ? ' (filtered)' : ''} · ${due} due · ${unseen} unseen${S.settings.cram ? ' · cram on' : ''}`;
+    $('#readyLine').textContent = `${pool.length} clip${pool.length === 1 ? '' : 's'}${activeMode() !== 'mix' ? ` (${activeMode()})` : ''}${coreOn() ? ' · core only' : ''} · ${due} due · ${unseen} unseen${S.settings.cram ? ' · cram on' : ''}`;
     $('#btnStart').lastChild.textContent = S.history.length ? 'Resume' : 'Start';
   }
   syncTimerSeg();
   syncModeSeg();
+  renderTopicPickers();
   renderSiteOffer();
 }
 

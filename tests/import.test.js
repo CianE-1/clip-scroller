@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { deflateRawSync, crc32 } from 'node:zlib';
 import { existsSync, openAsBlob, readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { parseFileName, buildMetas, normalizeEntry, basename, isVideoName } from '../docs/js/manifest.js';
+import { parseFileName, buildMetas, normalizeEntry, basename, isVideoName, parseCore, typeLabel } from '../docs/js/manifest.js';
 import { readZipEntries, readZipEntry } from '../docs/js/zip.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -111,5 +111,33 @@ test('reads the real clip pack zip', { skip: !existsSync(realZip) && 'Shorts_T1-
     const blob = await readZipEntry(zip, e, 'video/mp4');
     assert.equal(blob.size, statSync(extracted).size);
     assert.ok(Buffer.from(await blob.arrayBuffer()).equals(readFileSync(extracted)), `${e.name} matches`);
+  }
+});
+
+test('equation-set file names, core tag and type labels', () => {
+  const p = parseFileName('T03_E01_eqset_nozzle-performance-question_tierA_d2_47s.mp4');
+  assert.equal(p.id, 'T03_E01');
+  assert.equal(p.type, 'eqset');
+  assert.equal(p.duration_s, 47);
+  assert.equal(parseCore('True'), true);
+  assert.equal(parseCore('False'), false);
+  assert.equal(parseCore(true), true);
+  assert.equal(parseCore(''), undefined);
+  assert.equal(normalizeEntry({ id: 'x', core: false }, 'T01_C01_concept_a_tierA_d1_40s.mp4').core, false);
+  assert.ok(!('core' in normalizeEntry({}, 'T01_C01_concept_a_tierA_d1_40s.mp4')));
+  assert.equal(typeLabel('eqset'), 'Equation set');
+  assert.equal(typeLabel('worked'), 'Worked');
+});
+
+const NEW_PACK = fileURLToPath(new URL('../Shorts_all_T1-T6/Shorts/manifest.json', import.meta.url));
+test('the T1-T6 pack manifest parses and every clip matches its file name', { skip: !existsSync(NEW_PACK) }, () => {
+  const m = JSON.parse(readFileSync(NEW_PACK, 'utf8'));
+  for (const e of m.clips) {
+    const p = parseFileName(e.file);
+    assert.ok(p, e.file);
+    assert.equal(p.id, e.id);
+    assert.equal(p.type, e.type);
+    assert.equal(p.tier, e.tier);
+    assert.equal(typeof e.core, 'boolean');
   }
 });
