@@ -1,0 +1,23 @@
+{
+  "modules": [
+    {
+      "id": "propulsion",
+      "name": "Spacecraft Propulsion",
+      "short": "Propulsion",
+      "folder": "Spacecraft Propulsion",
+      "examDate": "2027-01-15"
+    },
+    {
+      "id": "structures",
+      "name": "Structures 3",
+      "short": "Structures",
+      "folder": "Structures 3"
+    },
+    {
+      "id": "aerodynamics",
+      "name": "Aerodynamics 3",
+      "short": "Aero",
+      "folder": "Aerodynamics 3"
+    }
+  ]
+}

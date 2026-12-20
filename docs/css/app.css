@@ -81,6 +81,10 @@ code { font-size: .9em; background: var(--surface-2); padding: 1px 5px; border-r
 .chips-compact .chip { min-height: 34px; padding: 4px 11px; font-size: 13px; }
 .topic-chip:not(.on) { opacity: .55; }
 .topic-chip:not(.on) .sw { background: transparent !important; border: 2px solid var(--c); box-sizing: border-box; }
+.pill-module { color: var(--text); background: var(--surface-2); cursor: pointer; }
+.module-seg button { white-space: nowrap; padding: 0 6px; }
+.welcome .module-seg { margin-top: -4px; }
+.empty-module { margin: 0; color: #d4d4d8; font-size: 15px; line-height: 1.45; }
 .pill-cram { background: #7c2d12; border-color: #f97316; }
 
 .bottom { flex: none; padding: 8px 12px calc(var(--safe-bottom) + 10px); }

@@ -86,10 +86,10 @@ export async function importFiles(fileList, existing, onProgress) {
   return r;
 }
 
-/** Does the deployed site host a clips/ folder? Returns its manifest or null. */
-export async function fetchSiteManifest() {
+/** Does the deployed site host clips for this module? base: e.g. 'clips/structures/'. Returns its manifest or null. */
+export async function fetchSiteManifest(base = 'clips/') {
   try {
-    const res = await fetch('clips/manifest.json', { cache: 'no-store' });
+    const res = await fetch(`${base}manifest.json`, { cache: 'no-store' });
     if (!res.ok) return null;
     const m = await res.json();
     return Array.isArray(m.clips) ? m : null;
@@ -99,7 +99,7 @@ export async function fetchSiteManifest() {
 }
 
 /** Download clips from the site that aren't stored yet (or changed size). */
-export async function importFromSite(manifest, existing, onProgress) {
+export async function importFromSite(manifest, existing, onProgress, base = 'clips/') {
   await requestPersistence();
   const wanted = manifest.clips.filter((c) => {
     const old = existing.get(c.id);
@@ -118,7 +118,7 @@ export async function importFromSite(manifest, existing, onProgress) {
     size: c.size || 0,
     load: async () => {
       // no-cache: revalidate, so a clip replaced under the same name is never served stale.
-      const res = await fetch(`clips/${encodeURIComponent(basename(c.file))}`, { cache: 'no-cache' });
+      const res = await fetch(`${base}${encodeURIComponent(basename(c.file))}`, { cache: 'no-cache' });
       if (!res.ok) throw new Error(`download failed (${res.status})`);
       const blob = await res.blob();
       return blob.type.startsWith('video/') ? blob : new Blob([blob], { type: videoType(c.file) });

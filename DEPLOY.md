@@ -29,7 +29,7 @@ Every `git push` to `main` republishes it within a minute or two.
 ## 3. Install it on your Samsung (Android)
 
 1. Open **https://ciane-1.github.io/clip-scroller/** in **Chrome** on the phone.
-2. Tap **Download clips** (about 166 MB, so Wi-Fi is best).
+2. Tap **Download clips** (Spacecraft Propulsion is about 166 MB, so Wi-Fi is best).
 3. Tap Chrome's **⋮** menu, then **Add to Home screen → Install**. Clip Scroller now opens full screen
    from its own icon and works offline.
 4. Open it from the icon and tap **Start**.
@@ -46,27 +46,27 @@ Tips:
 iPhone: open the link in Safari, tap **Share → Add to Home Screen**, then open it from the icon
 and download or import the clips there.
 
-## 4. Adding more clips later
+## 4. Modules and adding clips
 
-The easiest way: drop the new zip (or a single fixed `.mp4`) into this project folder and ask Claude
-to add it. To do it yourself:
+The app has one **module** per course (Spacecraft Propulsion, Structures 3, Aerodynamics 3), listed
+in `docs/modules.json`. Each module is completely separate: its own clips, progress, settings,
+filters, stats, streak and exam date. Switch module on the start screen or in **Library** (the small
+module label in the feed's top bar opens it). Progress backups are per module too.
 
-1. Unzip the pack inside this project folder, e.g. `Clip Scroller/Shorts_T8/`. The pack needs its
-   `manifest.json` next to the `.mp4` files (an update pack may hold only the new videos).
-2. Run:
-   ```powershell
-   npm run pack -- "Shorts_T8/Shorts"   # copies new or changed clips into docs/clips, merges the manifest
-   npm test                             # checks every clip in the manifest is present
-   git add docs
-   git commit -m "Add topic 8"
-   git push
-   ```
-3. On the phone, open the app: the start screen (or **Library**) shows **Download N new or updated
-   clips**. Only those are downloaded, and your progress is kept.
-4. The zip and unpacked folder can then be deleted: every clip lives in `docs/clips/` and on GitHub.
+To add clips, drop them in that module's folder inside **`Add clips here/`**: the zip the clip maker
+gives you, an unzipped pack folder, loose `.mp4` files with the pack's `manifest.json`, or a single
+fixed `.mp4` (keep its id, e.g. `T03_C03_...`, to replace that clip). Then either ask Claude to
+"add the new clips", or run:
 
-To replace a clip, keep its id (e.g. `T03_C03`) and add it the same way; the phone re-downloads it
-because its size or name changed.
+```powershell
+npm run add-clips    # copies them into docs/clips/<module>/, runs the checks, commits and pushes
+```
+
+On the phone, open the app, switch to that module and tap **Download N clips**. Only new or changed
+clips download, and progress is kept. The files in `Add clips here` can then be deleted.
+
+(`npm run pack` does the copy step only, without publishing. To add a module, add an entry to
+`docs/modules.json` and a matching folder in `Add clips here/`.)
 
 Updating the app code works the same way: commit, push, and the phone picks up the new version the
 next time it opens online.

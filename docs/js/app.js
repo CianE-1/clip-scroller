@@ -3,14 +3,20 @@ import {
   describeNext, getCard, dayKey, migrateProgress,
 } from './scheduler.js';
 import { computeStats, daysUntil } from './stats.js';
-import { getAllMeta, videoKeys, getVideo, clearAll, storageInfo } from './db.js';
+import { getAllMeta, videoKeys, getVideo, clearAll, storageInfo, useDatabase } from './db.js';
+import { currentModuleId, setCurrentModuleId, storageNames, loadModules, clipsBase } from './modules.js';
 import { importFiles, fetchSiteManifest, importFromSite } from './importer.js';
 import { TYPES, typeLabel } from './manifest.js';
 
 const APP_VERSION = '1.0.0';
 const SPEEDS = [0.75, 1, 1.25, 1.5];
-const LS_PROGRESS = 'clipscroller.progress';
-const LS_SETTINGS = 'clipscroller.settings';
+// Everything below belongs to the current module; switching module reloads the app.
+const MODULE_ID = currentModuleId();
+const STORE = storageNames(MODULE_ID);
+useDatabase(STORE.db);
+const LS_PROGRESS = STORE.progress;
+const LS_SETTINGS = STORE.settings;
+const CLIPS_BASE = clipsBase(MODULE_ID);
 const DEFAULT_SETTINGS = {
   speed: 1,
   filters: { topics: [], types: [], tiers: [], difficulties: [] },
@@ -19,7 +25,7 @@ const DEFAULT_SETTINGS = {
   coreOnly: true, // only clips tagged core (when the pack tags them)
   hiddenTopics: [], // topics switched off; new topics start switched on
   timerMin: 0,
-  examDate: '2027-01-15',
+  examDate: '', // '' = use the module's date from modules.json
 };
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -42,6 +48,8 @@ const S = {
   ended: false,
   session: null, // { elapsed, limit, got, shaky, startedAt }
   siteManifest: null,
+  modules: [],
+  module: { id: MODULE_ID, name: '', short: '', folder: '', examDate: '' },
   importing: false,
 };
 S.settings.filters = { ...DEFAULT_SETTINGS.filters, ...S.settings.filters };
@@ -54,6 +62,7 @@ function loadJSON(key, fallback) {
 function saveProgress() { try { localStorage.setItem(LS_PROGRESS, JSON.stringify(S.progress)); } catch (e) { toast('Could not save progress: storage full?'); } }
 function saveSettings() { try { localStorage.setItem(LS_SETTINGS, JSON.stringify(S.settings)); } catch { /* ignore */ } }
 
+const examDate = () => S.settings.examDate || S.module.examDate || '';
 const schedOpts = () => ({ now: Date.now(), cram: S.settings.cram });
 const modes = () => availableModes(S.clips);
 const modeAvailable = () => modes().length > 1;
@@ -501,7 +510,7 @@ function renderFilters() {
   const nCore = S.clips.filter((c) => c.core !== false).length;
   $('#coreHint').textContent = `The must-watch set: ${nCore} of ${S.clips.length} clips.`;
   renderTopicPickers();
-  const d = daysUntil(S.settings.examDate);
+  const d = daysUntil(examDate());
   $('#cramHint').textContent = `Tier A only, shorter review intervals.${d != null && d >= 0 ? ` Exam in ${d} day${d === 1 ? '' : 's'}.` : ''}`;
   updateFilterCount();
 }
@@ -646,6 +655,39 @@ for (const seg of $$('.mode-seg')) {
   });
 }
 
+// ---------------------------------------------------------------- modules
+// Each module is a separate world (clips, progress, settings), so switching reloads the app.
+function switchModule(id) {
+  if (id === MODULE_ID) return;
+  try { saveProgress(); saveSettings(); } catch { /* ignore */ }
+  setCurrentModuleId(id);
+  location.reload();
+}
+
+function renderModule() {
+  const many = S.modules.length > 1;
+  document.title = many ? `${S.module.name} · Clip Scroller` : 'Clip Scroller';
+  $('#welcomeTitle').textContent = many ? S.module.name : 'Clip Scroller';
+  for (const seg of $$('[data-module-seg]')) {
+    seg.hidden = !many;
+    seg.innerHTML = S.modules.map((m) => `<button data-module="${esc(m.id)}" role="radio" aria-checked="${m.id === MODULE_ID}" class="${m.id === MODULE_ID ? 'on' : ''}" title="${esc(m.name)}">${esc(m.short)}</button>`).join('');
+  }
+  for (const el of $$('[data-module-wrap]')) el.hidden = !many;
+  const pill = $('#modulePill');
+  pill.hidden = !many;
+  pill.textContent = S.module.short;
+  $('#emptyModuleNote').innerHTML = many
+    ? `No clips for <b>${esc(S.module.name)}</b> yet. Put the videos in the <b>Add clips here › ${esc(S.module.folder)}</b> folder and publish them.`
+    : '';
+  refreshWelcome();
+}
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-module-seg] button[data-module]');
+  if (b) switchModule(b.dataset.module);
+});
+$('#modulePill').addEventListener('click', () => openSheet('library'));
+
 // ---------------------------------------------------------------- stats sheet
 function renderStats() {
   const s = computeStats(S.clips, S.progress, schedOpts());
@@ -696,12 +738,12 @@ async function renderLibrary() {
   $('#libSummary').textContent = S.clips.length
     ? `${S.clips.length} clips in ${topics} topic${topics === 1 ? '' : 's'} · ${fmtMB(total)}`
     : 'No clips stored yet.';
-  $('#examDate').value = S.settings.examDate || '';
+  $('#examDate').value = examDate();
   syncTimerSeg();
   $('#appVersion').textContent = `Clip Scroller ${APP_VERSION}`;
   const info = await storageInfo();
   $('#libStorage').textContent = [
-    info.usage != null ? `Browser storage used: ${fmtMB(info.usage)}${info.quota ? ` of ${fmtMB(info.quota)}` : ''}` : null,
+    info.usage != null ? `Storage used by all modules: ${fmtMB(info.usage)}${info.quota ? ` of ${fmtMB(info.quota)}` : ''}` : null,
     info.persisted ? 'Storage is persistent (won’t be cleared automatically).' : 'Storage not marked persistent yet: installing the app usually fixes this.',
   ].filter(Boolean).join(' · ');
   renderSiteOffer();
@@ -717,6 +759,8 @@ function renderSiteOffer() {
     $('button', row).textContent = `Download ${missing.length} new or updated clip${missing.length === 1 ? '' : 's'} from this site${mb ? ` (${fmtMB(mb)})` : ''}`;
   }
   $('#siteOffer').hidden = !missing.length;
+  // "No clips yet" only when the site has nothing to offer for this module either.
+  $('#emptyModuleNote').hidden = missing.length > 0 || !$('#emptyModuleNote').textContent;
   if (missing.length) {
     const mb = missing.reduce((a, c) => a + (c.size || 0), 0);
     $('#siteOffer button').textContent = `Download ${missing.length} clip${missing.length === 1 ? '' : 's'}${mb ? ` (${fmtMB(mb)})` : ''}`;
@@ -773,7 +817,7 @@ for (const input of $$('input[data-import]')) {
 
 function runSiteImport() {
   if (!S.siteManifest) return;
-  runImport((onP) => importFromSite(S.siteManifest, S.allMeta, onP));
+  runImport((onP) => importFromSite(S.siteManifest, S.allMeta, onP, CLIPS_BASE));
 }
 
 $('#examDate').addEventListener('change', (e) => {
@@ -806,6 +850,7 @@ $('#btnExport').addEventListener('click', () => {
   const data = {
     app: 'clip-scroller',
     version: 1,
+    module: MODULE_ID,
     exportedAt: new Date().toISOString(),
     progress: S.progress,
     settings: S.settings,
@@ -813,12 +858,12 @@ $('#btnExport').addEventListener('click', () => {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `clip-scroller-progress-${dayKey(Date.now())}.json`;
+  a.download = `clip-scroller-${MODULE_ID}-progress-${dayKey(Date.now())}.json`;
   document.body.appendChild(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  toast('Progress exported');
+  toast(`${S.module.short || 'Progress'} progress exported`);
 });
 
 $('#progressFile').addEventListener('change', async (e) => {
@@ -828,8 +873,12 @@ $('#progressFile').addEventListener('change', async (e) => {
   try {
     const data = JSON.parse(await file.text());
     if (data.app !== 'clip-scroller' || !data.progress || typeof data.progress.cards !== 'object') throw new Error('not a Clip Scroller progress file');
+    if (data.module && data.module !== MODULE_ID) {
+      const other = S.modules.find((m) => m.id === data.module);
+      throw new Error(`this backup is for ${other ? other.name : data.module}. Switch to that module first.`);
+    }
     const n = Object.keys(data.progress.cards).length;
-    if (!(await confirmDialog(`Replace your current progress with this backup from ${data.exportedAt?.slice(0, 10) || 'an unknown date'} (${n} clips)?`, 'Replace'))) return;
+    if (!(await confirmDialog(`Replace your ${S.module.name || 'current'} progress with this backup from ${data.exportedAt?.slice(0, 10) || 'an unknown date'} (${n} clips)?`, 'Replace'))) return;
     S.progress = migrateProgress(data.progress);
     if (data.settings) {
       S.settings = { ...DEFAULT_SETTINGS, ...data.settings, filters: { ...DEFAULT_SETTINGS.filters, ...(data.settings.filters || {}) } };
@@ -847,7 +896,7 @@ $('#progressFile').addEventListener('change', async (e) => {
 });
 
 $('#btnResetProgress').addEventListener('click', async () => {
-  if (!(await confirmDialog('Reset all progress? Ratings, streak and schedule are cleared. Clips stay.', 'Reset'))) return;
+  if (!(await confirmDialog(`Reset all ${S.module.name || ''} progress? Ratings, streak and schedule for this module are cleared. Clips stay.`.replace('  ', ' '), 'Reset'))) return;
   S.progress = createProgress();
   saveProgress();
   S.history = []; S.idx = -1;
@@ -857,7 +906,7 @@ $('#btnResetProgress').addEventListener('click', async () => {
 });
 
 $('#btnDeleteClips').addEventListener('click', async () => {
-  if (!(await confirmDialog('Delete all stored clips from this device? Your progress is kept, so re-importing picks up where you left off.', 'Delete'))) return;
+  if (!(await confirmDialog(`Delete all ${S.module.name || ''} clips from this device? Other modules aren't touched, and your progress is kept, so re-downloading picks up where you left off.`.replace('  ', ' '), 'Delete'))) return;
   video.pause();
   video.removeAttribute('src');
   video.load();
@@ -974,7 +1023,7 @@ function refreshWelcome() {
   const has = S.clips.length > 0;
   $('#welcomeNoClips').hidden = has;
   $('#welcomeReady').hidden = !has;
-  const d = daysUntil(S.settings.examDate);
+  const d = daysUntil(examDate());
   $('#examLine').textContent = d == null ? '' : d > 0 ? `Exam in ${d} day${d === 1 ? '' : 's'}` : d === 0 ? 'Exam day. Good luck!' : '';
   if (has) {
     const pool = eligible();
@@ -1014,7 +1063,12 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   }
   refreshWelcome();
   updateChrome();
-  S.siteManifest = await fetchSiteManifest();
+  S.modules = await loadModules();
+  const mod = S.modules.find((m) => m.id === MODULE_ID);
+  if (!mod) { switchModule(S.modules[0].id); return; }
+  S.module = mod;
+  renderModule();
+  S.siteManifest = await fetchSiteManifest(CLIPS_BASE);
   refreshWelcome();
 })();
 

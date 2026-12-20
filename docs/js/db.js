@@ -1,9 +1,14 @@
 // IndexedDB storage for clip metadata and video blobs (works on iOS Safari and
 // Android Chrome). Progress and settings live in localStorage (see app.js).
 
-const DB_NAME = 'clip-scroller';
+let DB_NAME = 'clip-scroller';
 const DB_VERSION = 1;
 let dbPromise = null;
+
+/** Pick the database (one per module). Call before any other function here. */
+export function useDatabase(name) {
+  if (name !== DB_NAME) { DB_NAME = name; dbPromise = null; }
+}
 
 function open() {
   if (dbPromise) return dbPromise;

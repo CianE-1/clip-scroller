@@ -1,65 +1,44 @@
-// Copy clip packs into docs/clips/ so the deployed site can offer
-// "Download clips from this site". Merges every manifest.json it finds.
+// Copy clips from the "Add clips here" folders into the site.
 //
 // Usage:
-//   npm run pack                      (scans this project folder for packs)
-//   npm run pack -- "path/to/Shorts_T3-T4" "another/pack"
+//   npm run pack                                   every module's "Add clips here/<folder>"
+//   npm run pack -- structures "path/to/pack.zip"  one module, from any folders/zips/files
 //
-// A "pack" is any folder containing manifest.json; its videos may be in that
-// folder or any subfolder. Clips without a manifest entry are skipped.
-import { readdirSync, readFileSync, statSync, mkdirSync, copyFileSync, writeFileSync, existsSync } from 'node:fs';
-import { join, resolve, basename, relative } from 'node:path';
+// Module ids and folder names come from docs/modules.json.
+import { readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { packModule, inboxHasContent, describe } from './pack-lib.mjs';
+import { normalizeModules } from '../docs/js/modules.js';
 
-const root = fileURLToPath(new URL('..', import.meta.url));
-const dest = join(root, 'docs', 'clips');
-const SKIP = new Set(['node_modules', '.git', 'docs', 'tests', 'scripts']);
+export const ROOT = fileURLToPath(new URL('..', import.meta.url));
+export const INBOX = join(ROOT, 'Add clips here');
+export const MODULES = normalizeModules(JSON.parse(readFileSync(join(ROOT, 'docs', 'modules.json'), 'utf8')));
 
-function walk(dir, fn, depth = 0) {
-  if (depth > 6) return;
-  for (const name of readdirSync(dir)) {
-    const p = join(dir, name);
-    let st;
-    try { st = statSync(p); } catch { continue; }
-    if (st.isDirectory()) { if (!SKIP.has(name) && !name.startsWith('.')) walk(p, fn, depth + 1); }
-    else fn(p, name, st);
+/** Pack every module whose inbox has something in it, or one module from explicit paths. Returns results per module. */
+export async function packAll(args = []) {
+  const results = [];
+  if (args.length) {
+    const [id, ...paths] = args;
+    const mod = MODULES.find((m) => m.id === id);
+    if (!mod) throw new Error(`Unknown module "${id}". Known: ${MODULES.map((m) => m.id).join(', ')}`);
+    if (!paths.length) paths.push(join(INBOX, mod.folder));
+    results.push({ mod, r: await packModule({ sources: paths.map((p) => resolve(p)), dest: join(ROOT, 'docs', 'clips', mod.id) }) });
+  } else {
+    for (const mod of MODULES) {
+      const dir = join(INBOX, mod.folder);
+      if (!inboxHasContent(dir)) continue;
+      results.push({ mod, r: await packModule({ sources: [dir], dest: join(ROOT, 'docs', 'clips', mod.id) }) });
+    }
   }
-}
-
-const args = process.argv.slice(2);
-const packDirs = [];
-if (args.length) {
-  for (const a of args) packDirs.push(resolve(a));
-} else {
-  walk(root, (p, name) => { if (name === 'manifest.json') packDirs.push(join(p, '..')); });
-}
-if (!packDirs.length) {
-  console.error('No folders with manifest.json found. Pass the clip folder path as an argument.');
-  process.exit(1);
-}
-
-mkdirSync(dest, { recursive: true });
-const existing = existsSync(join(dest, 'manifest.json')) ? JSON.parse(readFileSync(join(dest, 'manifest.json'), 'utf8')) : { clips: [] };
-const byId = new Map(existing.clips.map((c) => [c.id, c]));
-let copied = 0, kept = 0, missing = 0;
-
-for (const dir of packDirs) {
-  const manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8'));
-  const files = new Map();
-  walk(dir, (p, name) => { if (/\.(mp4|m4v|mov|webm)$/i.test(name)) files.set(name.toLowerCase(), p); });
-  for (const entry of manifest.clips || []) {
-    const src = files.get(basename(entry.file).toLowerCase());
-    if (!src) { console.warn(`  missing video for ${entry.id}: ${entry.file}`); missing++; continue; }
-    const size = statSync(src).size;
-    const target = join(dest, basename(entry.file));
-    if (existsSync(target) && statSync(target).size === size) kept++;
-    else { copyFileSync(src, target); copied++; }
-    byId.set(entry.id, { ...entry, file: basename(entry.file), size });
+  for (const { mod, r } of results) {
+    console.log(`${mod.name}: ${describe(r)}`);
+    for (const w of r.warnings) console.warn(`  warning: ${w}`);
   }
-  console.log(`Pack: ${relative(root, dir) || '.'} (${(manifest.clips || []).length} clips)`);
+  if (!results.length) console.log('Nothing to add: the "Add clips here" folders are empty.');
+  return results;
 }
 
-const clips = [...byId.values()].sort((a, b) => String(a.id).localeCompare(String(b.id), undefined, { numeric: true }));
-writeFileSync(join(dest, 'manifest.json'), JSON.stringify({ version: 1, generated: new Date().toISOString(), clips }, null, 2));
-const total = clips.reduce((a, c) => a + (c.size || 0), 0);
-console.log(`docs/clips: ${clips.length} clips, ${(total / 1e6).toFixed(1)} MB (${copied} copied, ${kept} unchanged${missing ? `, ${missing} missing` : ''})`);
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  packAll(process.argv.slice(2)).catch((e) => { console.error(e.message); process.exit(1); });
+}

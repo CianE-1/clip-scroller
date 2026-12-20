@@ -1,5 +1,8 @@
 node_modules/
-# Source clip packs: run `npm run pack` to copy them into docs/clips/
+# Raw clips you drop in: `npm run add-clips` copies them into docs/clips/<module>/.
+# Only each folder's README is tracked.
+Add clips here/*/*
+!Add clips here/*/README.md
 Shorts_*.zip
 Shorts_*/
 *.zip

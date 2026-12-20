@@ -129,21 +129,24 @@ test('equation-set file names, core tag and type labels', () => {
   assert.equal(typeLabel('worked'), 'Worked');
 });
 
-const SITE_MANIFEST = fileURLToPath(new URL('../docs/clips/manifest.json', import.meta.url));
-test('the site clip manifest parses, matches file names and every video is present', { skip: !existsSync(SITE_MANIFEST) }, () => {
-  const m = JSON.parse(readFileSync(SITE_MANIFEST, 'utf8'));
-  const ids = new Set();
-  for (const e of m.clips) {
-    const p = parseFileName(e.file);
-    assert.ok(p, e.file);
-    assert.equal(p.id, e.id);
-    assert.equal(p.type, e.type);
-    assert.equal(p.tier, e.tier);
-    assert.equal(typeof e.core, 'boolean');
-    assert.ok(!ids.has(e.id), `duplicate id ${e.id}`);
-    ids.add(e.id);
-    const video = fileURLToPath(new URL(`../docs/clips/${e.file}`, import.meta.url));
-    assert.ok(existsSync(video), `missing ${e.file}`);
-    assert.equal(statSync(video).size, e.size, `size of ${e.file}`);
-  }
-});
+const MODULES = JSON.parse(readFileSync(new URL('../docs/modules.json', import.meta.url), 'utf8')).modules;
+for (const mod of MODULES) {
+  const manifestUrl = new URL(`../docs/clips/${mod.id}/manifest.json`, import.meta.url);
+  test(`${mod.name}: site manifest parses, matches file names and every video is present`, { skip: !existsSync(manifestUrl) && 'no clips yet' }, () => {
+    const m = JSON.parse(readFileSync(manifestUrl, 'utf8'));
+    const ids = new Set();
+    for (const e of m.clips) {
+      const p = parseFileName(e.file);
+      assert.ok(p, e.file);
+      assert.equal(p.id, e.id);
+      assert.equal(p.type, e.type);
+      assert.equal(p.tier, e.tier);
+      assert.ok(e.core === undefined || typeof e.core === 'boolean', `core of ${e.id}`);
+      assert.ok(!ids.has(e.id), `duplicate id ${e.id}`);
+      ids.add(e.id);
+      const video = fileURLToPath(new URL(`../docs/clips/${mod.id}/${e.file}`, import.meta.url));
+      assert.ok(existsSync(video), `missing ${e.file}`);
+      assert.equal(statSync(video).size, e.size, `size of ${e.file}`);
+    }
+  });
+}

@@ -40,6 +40,7 @@
     <div class="top-mid">
       <div class="mode-seg" data-mode-wrap role="radiogroup" aria-label="Feed"><button data-mode="mix" role="radio">Mix</button><button data-mode="learn" role="radio">Learn</button><button data-mode="revise" role="radio">Revise</button><button data-mode="equations" role="radio"><span class="lbl-long">Equations</span><span class="lbl-short">Eqns</span></button></div>
       <div class="pills">
+      <button id="modulePill" class="pill pill-module" hidden aria-label="Switch module"></button>
       <span id="cramPill" class="pill pill-cram" hidden>Cram</span>
       <span id="duePill" class="pill" hidden></span>
       <span id="timerPill" class="pill" hidden><svg><use href="#i-timer"/></svg><span></span></span>
@@ -93,11 +94,13 @@
 <section id="welcome" class="welcome">
   <div class="welcome-inner">
     <div class="logo" aria-hidden="true"></div>
-    <h1>Clip Scroller</h1>
+    <h1 id="welcomeTitle">Clip Scroller</h1>
+    <div class="seg module-seg" data-module-seg role="radiogroup" aria-label="Module" hidden></div>
     <p id="welcomeLead" class="lead">Revise with short clips, spaced out so you remember them.</p>
     <p id="examLine" class="exam-line"></p>
 
     <div id="welcomeNoClips" hidden>
+      <p id="emptyModuleNote" class="empty-module"></p>
       <div id="siteOffer" class="card" hidden>
         <p><b>Clips are available on this site.</b></p>
         <button class="btn btn-primary btn-wide" data-action="site-import">Download clips</button>
@@ -197,6 +200,11 @@
   <div class="sheet-panel sheet-tall">
     <div class="sheet-head"><h2>Library</h2><button class="icon-btn" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
     <div class="sheet-body">
+      <section class="group" data-module-wrap hidden>
+        <h3>Module</h3>
+        <div class="seg module-seg" data-module-seg role="radiogroup" aria-label="Module"></div>
+        <p class="muted small">Each module keeps its own clips, progress, settings and stats.</p>
+      </section>
       <section class="group">
         <h3>Clips</h3>
         <p id="libSummary"></p>

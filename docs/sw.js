@@ -15,6 +15,8 @@ const SHELL = [
   'js/zip.js',
   'js/manifest.js',
   'js/importer.js',
+  'js/modules.js',
+  'modules.json',
   'manifest.webmanifest',
   'icons/icon.svg',
   'icons/icon-192.png',
