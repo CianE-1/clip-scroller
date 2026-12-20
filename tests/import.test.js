@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { deflateRawSync, crc32 } from 'node:zlib';
 import { existsSync, openAsBlob, readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { parseFileName, buildMetas, normalizeEntry, basename, isVideoName, parseCore, typeLabel } from '../docs/js/manifest.js';
+import { parseFileName, buildMetas, normalizeEntry, basename, isVideoName, parseCore, typeLabel, topicNumber } from '../docs/js/manifest.js';
 import { readZipEntries, readZipEntry } from '../docs/js/zip.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -112,6 +112,24 @@ test('reads the real clip pack zip', { skip: !existsSync(realZip) && 'Shorts_T1-
     assert.equal(blob.size, statSync(extracted).size);
     assert.ok(Buffer.from(await blob.arrayBuffer()).equals(readFileSync(extracted)), `${e.name} matches`);
   }
+});
+
+test('manifests that write topics as "T01" and use clip_id / hook', () => {
+  assert.equal(topicNumber('T01'), 1);
+  assert.equal(topicNumber('t12'), 12);
+  assert.equal(topicNumber('03'), 3);
+  assert.equal(topicNumber(7), 7);
+  assert.equal(topicNumber('abc'), 0);
+  const [{ meta }] = buildMetas([{ clips: [{
+    file: 'T01_E01_eqset_biaxial-plate-2026_tierA_d2_59s.mp4', clip_id: 'T01_E01', topic: 'T01',
+    topic_name: 'Plate buckling', type: 'eqset', core: true, duration_s: 59.3, hook: 'Which equations?', takeaway: 'Pi = U - W',
+  }] }], ['T01_E01_eqset_biaxial-plate-2026_tierA_d2_59s.mp4']);
+  assert.equal(meta.id, 'T01_E01');
+  assert.equal(meta.topic, 1);
+  assert.equal(meta.topic_name, 'Plate buckling');
+  assert.equal(meta.summary, 'Which equations?');
+  assert.equal(meta.core, true);
+  assert.equal(meta.duration_s, 59.3);
 });
 
 test('equation-set file names, core tag and type labels', () => {

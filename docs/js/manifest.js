@@ -23,8 +23,15 @@ export function isVideoName(name) {
   return /\.(mp4|m4v|mov|webm)$/i.test(name) && !basename(name).startsWith('._');
 }
 
+/** Topic number from 3, "3", "03" or "T03" (0 if none). */
+export function topicNumber(v) {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
+  const m = /^\s*T?\s*0*(\d+)\s*$/i.exec(String(v ?? ''));
+  return m ? Number(m[1]) : 0;
+}
+
 export function topicColor(topic) {
-  const n = Number(topic) || 0;
+  const n = topicNumber(topic);
   return PALETTE[((n - 1) % PALETTE.length + PALETTE.length) % PALETTE.length];
 }
 
@@ -49,10 +56,10 @@ export function normalizeEntry(entry = {}, fileName = entry.file, topicInfo = ne
   const parsed = fileName ? parseFileName(fileName) : null;
   const pick = (k, fallback) => (entry[k] !== undefined && entry[k] !== null && entry[k] !== '' ? entry[k] : (parsed && parsed[k] !== undefined ? parsed[k] : fallback));
   const file = basename(fileName || entry.file || '');
-  const topic = Number(pick('topic', 0)) || 0;
+  const topic = topicNumber(pick('topic', 0));
   const info = topicInfo.get(topic) || {};
   return {
-    id: String(pick('id', file.replace(/\.[^.]+$/, ''))),
+    id: String(entry.id || entry.clip_id || (parsed && parsed.id) || file.replace(/\.[^.]+$/, '')),
     file,
     topic,
     topic_name: String(entry.topic_name || info.name || (topic ? `Topic ${topic}` : 'Other')),
@@ -62,7 +69,7 @@ export function normalizeEntry(entry = {}, fileName = entry.file, topicInfo = ne
     difficulty: Number(pick('difficulty', 1)) || 1,
     duration_s: Number(pick('duration_s', 0)) || 0,
     title: String(pick('title', file.replace(/\.[^.]+$/, ''))),
-    summary: String(entry.summary || ''),
+    summary: String(entry.summary || entry.hook || ''),
     takeaway: String(entry.takeaway || ''),
     recall_question: String(entry.recall_question || ''),
     recall_answer: String(entry.recall_answer || ''),
@@ -87,14 +94,14 @@ export function manifestEntries(manifest) {
 export function buildMetas(manifests, fileNames, existing = []) {
   const byFile = new Map();
   const topicInfo = new Map();
-  for (const c of existing) topicInfo.set(Number(c.topic), { name: c.topic_name, color: c.topic_color });
+  for (const c of existing) topicInfo.set(topicNumber(c.topic), { name: c.topic_name, color: c.topic_color });
   for (const m of manifests) {
     for (const e of manifestEntries(m)) {
       if (!e || !e.file) continue;
       byFile.set(basename(e.file).toLowerCase(), e);
       if (e.topic != null && (e.topic_name || e.topic_color)) {
-        const prev = topicInfo.get(Number(e.topic)) || {};
-        topicInfo.set(Number(e.topic), { name: e.topic_name || prev.name, color: e.topic_color || prev.color });
+        const prev = topicInfo.get(topicNumber(e.topic)) || {};
+        topicInfo.set(topicNumber(e.topic), { name: e.topic_name || prev.name, color: e.topic_color || prev.color });
       }
     }
   }
