@@ -129,9 +129,10 @@ test('equation-set file names, core tag and type labels', () => {
   assert.equal(typeLabel('worked'), 'Worked');
 });
 
-const NEW_PACK = fileURLToPath(new URL('../Shorts_all_T1-T6/Shorts/manifest.json', import.meta.url));
-test('the T1-T6 pack manifest parses and every clip matches its file name', { skip: !existsSync(NEW_PACK) }, () => {
-  const m = JSON.parse(readFileSync(NEW_PACK, 'utf8'));
+const SITE_MANIFEST = fileURLToPath(new URL('../docs/clips/manifest.json', import.meta.url));
+test('the site clip manifest parses, matches file names and every video is present', { skip: !existsSync(SITE_MANIFEST) }, () => {
+  const m = JSON.parse(readFileSync(SITE_MANIFEST, 'utf8'));
+  const ids = new Set();
   for (const e of m.clips) {
     const p = parseFileName(e.file);
     assert.ok(p, e.file);
@@ -139,5 +140,10 @@ test('the T1-T6 pack manifest parses and every clip matches its file name', { sk
     assert.equal(p.type, e.type);
     assert.equal(p.tier, e.tier);
     assert.equal(typeof e.core, 'boolean');
+    assert.ok(!ids.has(e.id), `duplicate id ${e.id}`);
+    ids.add(e.id);
+    const video = fileURLToPath(new URL(`../docs/clips/${e.file}`, import.meta.url));
+    assert.ok(existsSync(video), `missing ${e.file}`);
+    assert.equal(statSync(video).size, e.size, `size of ${e.file}`);
   }
 });

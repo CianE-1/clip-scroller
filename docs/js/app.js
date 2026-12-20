@@ -709,7 +709,7 @@ async function renderLibrary() {
 
 function renderSiteOffer() {
   const m = S.siteManifest;
-  const missing = m ? m.clips.filter((c) => { const o = S.allMeta.get(c.id); return !o || !o.hasVideo || (c.size && o.size !== c.size); }) : [];
+  const missing = m ? m.clips.filter((c) => { const o = S.allMeta.get(c.id); return !o || !o.hasVideo || (c.size && o.size !== c.size) || (o.file && o.file !== c.file); }) : [];
   const row = $('#libSiteRow');
   row.hidden = !missing.length;
   if (missing.length) {

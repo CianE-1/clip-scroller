@@ -29,7 +29,7 @@ Every `git push` to `main` republishes it within a minute or two.
 ## 3. Install it on your Samsung (Android)
 
 1. Open **https://ciane-1.github.io/clip-scroller/** in **Chrome** on the phone.
-2. Tap **Download clips** (about 139 MB, so Wi-Fi is best).
+2. Tap **Download clips** (about 166 MB, so Wi-Fi is best).
 3. Tap Chrome's **⋮** menu, then **Add to Home screen → Install**. Clip Scroller now opens full screen
    from its own icon and works offline.
 4. Open it from the icon and tap **Start**.
@@ -48,17 +48,25 @@ and download or import the clips there.
 
 ## 4. Adding more clips later
 
-1. Put the new pack folder (with its `manifest.json` and `.mp4` files) inside this project folder,
-   e.g. `Clip Scroller/Shorts_T3-T4/`.
+The easiest way: drop the new zip (or a single fixed `.mp4`) into this project folder and ask Claude
+to add it. To do it yourself:
+
+1. Unzip the pack inside this project folder, e.g. `Clip Scroller/Shorts_T8/`. The pack needs its
+   `manifest.json` next to the `.mp4` files (an update pack may hold only the new videos).
 2. Run:
    ```powershell
-   npm run pack                       # copies every pack's clips into docs/clips and merges manifests
+   npm run pack -- "Shorts_T8/Shorts"   # copies new or changed clips into docs/clips, merges the manifest
+   npm test                             # checks every clip in the manifest is present
    git add docs
-   git commit -m "Add topics 3-4"
+   git commit -m "Add topic 8"
    git push
    ```
-3. On the phone, open **Library**: it shows **Download N new clips from this site**. Only the new
-   clips are downloaded, and your progress is kept.
+3. On the phone, open the app: the start screen (or **Library**) shows **Download N new or updated
+   clips**. Only those are downloaded, and your progress is kept.
+4. The zip and unpacked folder can then be deleted: every clip lives in `docs/clips/` and on GitHub.
+
+To replace a clip, keep its id (e.g. `T03_C03`) and add it the same way; the phone re-downloads it
+because its size or name changed.
 
 Updating the app code works the same way: commit, push, and the phone picks up the new version the
 next time it opens online.
