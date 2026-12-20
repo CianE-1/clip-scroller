@@ -69,7 +69,8 @@ export function normalizeEntry(entry = {}, fileName = entry.file, topicInfo = ne
     difficulty: Number(pick('difficulty', 1)) || 1,
     duration_s: Number(pick('duration_s', 0)) || 0,
     title: String(pick('title', file.replace(/\.[^.]+$/, ''))),
-    summary: String(entry.summary || entry.hook || ''),
+    // hook doubles as a summary only when the pack gives no title (some hooks are written for the narrator)
+    summary: String(entry.summary || (entry.title ? '' : entry.hook) || ''),
     takeaway: String(entry.takeaway || ''),
     recall_question: String(entry.recall_question || ''),
     recall_answer: String(entry.recall_answer || ''),

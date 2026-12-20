@@ -129,7 +129,9 @@ test('manifests that write topics as "T01" and use clip_id / hook', () => {
   assert.equal(meta.topic_name, 'Plate buckling');
   assert.equal(meta.summary, 'Which equations?');
   assert.equal(meta.core, true);
-  assert.equal(meta.duration_s, 59.3);
+  assert.equal(meta.duration_s, 59.3);  const [{ meta: titled }] = buildMetas([{ clips: [{ file: 'T01_C03_worked_x_tierA_d2_50s.mp4', topic: 'T01', title: 'Worked: elliptic Gamma', hook: 'Twenty twenty two, two bee.' }] }], ['T01_C03_worked_x_tierA_d2_50s.mp4']);
+  assert.equal(titled.title, 'Worked: elliptic Gamma');
+  assert.equal(titled.summary, '');
 });
 
 test('equation-set file names, core tag and type labels', () => {
