@@ -66,6 +66,22 @@ export function putClip(meta, blob) {
   });
 }
 
+/**
+ * Move clips to new ids: moves = [{ from, to, meta }]. The videos are read first, then all
+ * moves are written in one transaction, so swapped ids (A -> B, B -> A) work.
+ */
+export async function renameClips(moves) {
+  if (!moves.length) return;
+  const blobs = await run(['videos'], 'readonly', (tx) => Promise.all(moves.map((m) => req2p(tx.objectStore('videos').get(m.from)))));
+  await run(['meta', 'videos'], 'readwrite', (tx) => {
+    for (const m of moves) { tx.objectStore('meta').delete(m.from); tx.objectStore('videos').delete(m.from); }
+    moves.forEach((m, i) => {
+      tx.objectStore('meta').put(m.meta);
+      if (blobs[i]) tx.objectStore('videos').put(blobs[i], m.to);
+    });
+  });
+}
+
 export function deleteClip(id) {
   return run(['meta', 'videos'], 'readwrite', (tx) => {
     tx.objectStore('meta').delete(id);

@@ -128,6 +128,7 @@ code { font-size: .9em; background: var(--surface-2); padding: 1px 5px; border-r
 .ready-line { margin: 4px 0 0; color: #d4d4d8; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; display: flex; flex-direction: column; gap: 10px; text-align: left; }
 .card p { margin: 0; }
+.site-update { margin-top: 12px; padding: 12px 14px; gap: 8px; }
 .welcome-links { display: flex; justify-content: center; gap: 18px; }
 .link { color: var(--muted); text-decoration: underline; text-underline-offset: 3px; padding: 8px; }
 .btn-start { height: 64px; font-size: 20px; border-radius: 18px; }

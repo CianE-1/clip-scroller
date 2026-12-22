@@ -3,7 +3,8 @@ import {
   describeNext, getCard, dayKey, migrateProgress,
 } from './scheduler.js';
 import { computeStats, daysUntil } from './stats.js';
-import { getAllMeta, videoKeys, getVideo, clearAll, storageInfo, useDatabase } from './db.js';
+import { getAllMeta, videoKeys, getVideo, clearAll, storageInfo, useDatabase, renameClips } from './db.js';
+import { renameBatches, planClipRenames, applyProgressRenames, applySettingsRenames } from './renames.js';
 import { currentModuleId, setCurrentModuleId, storageNames, loadModules, clipsBase } from './modules.js';
 import { importFiles, fetchSiteManifest, importFromSite } from './importer.js';
 import { TYPES, typeLabel } from './manifest.js';
@@ -94,6 +95,30 @@ async function loadLibrary() {
     S.settings.hiddenTopics = topicList().map((c) => c.topic).filter((t) => !chosen.map(String).includes(String(t)));
     S.settings.filters.topics = [];
     saveSettings();
+  }
+}
+
+/**
+ * Topics renumbered on the site: move stored clips, progress and switched-off topics to the
+ * new ids. Clips first; if that fails nothing else changes, and it is retried next launch.
+ */
+async function applySiteRenames() {
+  const batches = renameBatches(S.siteManifest);
+  if (!batches.length) return;
+  let moved = 0;
+  try {
+    const moves = planClipRenames([...S.allMeta.values()].map(({ hasVideo, ...m }) => m), batches);
+    await renameClips(moves);
+    moved = moves.length;
+  } catch (err) {
+    toast(`Could not renumber clips: ${err.message}`, { ms: 8000 });
+    return;
+  }
+  if (applyProgressRenames(S.progress, batches)) saveProgress();
+  if (applySettingsRenames(S.settings, batches)) saveSettings();
+  if (moved) {
+    await loadLibrary();
+    toast(`Topics renumbered: ${moved} clip${moved === 1 ? '' : 's'} moved, progress kept`);
   }
 }
 
@@ -765,6 +790,16 @@ function renderSiteOffer() {
     const mb = missing.reduce((a, c) => a + (c.size || 0), 0);
     $('#siteOffer button').textContent = `Download ${missing.length} clip${missing.length === 1 ? '' : 's'}${mb ? ` (${fmtMB(mb)})` : ''}`;
   }
+  // Clips already stored: point out new ones on the start screen too, not only in Library.
+  const upd = $('#siteUpdate');
+  upd.hidden = !missing.length || !S.clips.length;
+  if (!upd.hidden) {
+    const fresh = missing.filter((c) => !S.allMeta.get(c.id)).length;
+    const n = missing.length;
+    $('p', upd).textContent = fresh === n ? `${n} new clip${n === 1 ? '' : 's'} on the site.` : `${n} new or updated clip${n === 1 ? '' : 's'} on the site.`;
+    const mb = missing.reduce((a, c) => a + (c.size || 0), 0);
+    $('button', upd).textContent = `Download${mb ? ` (${fmtMB(mb)})` : ''}`;
+  }
 }
 
 if (!('webkitdirectory' in document.createElement('input')) || /Android|iPhone|iPad/i.test(navigator.userAgent)) {
@@ -885,6 +920,11 @@ $('#progressFile').addEventListener('change', async (e) => {
       if (!Array.isArray(S.settings.hiddenTopics)) S.settings.hiddenTopics = [];
       saveSettings();
     }
+    // A backup from before a renumbering still uses the old ids.
+    const batches = renameBatches(S.siteManifest);
+    applyProgressRenames(S.progress, batches);
+    applySettingsRenames(S.settings, batches);
+    saveSettings();
     saveProgress();
     S.history.length = S.idx + 1;
     updateChrome();
@@ -897,7 +937,9 @@ $('#progressFile').addEventListener('change', async (e) => {
 
 $('#btnResetProgress').addEventListener('click', async () => {
   if (!(await confirmDialog(`Reset all ${S.module.name || ''} progress? Ratings, streak and schedule for this module are cleared. Clips stay.`.replace('  ', ' '), 'Reset'))) return;
+  const applied = S.progress.appliedRenames;
   S.progress = createProgress();
+  if (applied) S.progress.appliedRenames = applied; // renames already applied must not run again on new ratings
   saveProgress();
   S.history = []; S.idx = -1;
   updateChrome();
@@ -1069,7 +1111,9 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   S.module = mod;
   renderModule();
   S.siteManifest = await fetchSiteManifest(CLIPS_BASE);
+  if (S.siteManifest) await applySiteRenames();
   refreshWelcome();
+  updateChrome();
 })();
 
 // Expose for debugging in the console.

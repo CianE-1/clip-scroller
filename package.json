@@ -9,6 +9,7 @@
     "serve": "node scripts/serve.mjs",
     "pack": "node scripts/pack-clips.mjs",
     "add-clips": "node scripts/add-clips.mjs",
-    "icons": "node scripts/make-icons.mjs"
+    "icons": "node scripts/make-icons.mjs",
+    "renumber": "node scripts/renumber.mjs"
   }
 }

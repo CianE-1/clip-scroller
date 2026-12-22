@@ -12,7 +12,7 @@ Give this to whoever makes the clips.
 
 | Part | Meaning |
 |---|---|
-| `T03` | Topic number. Keep the same number for the same topic in every batch. |
+| `T03` | Topic number in **course order** (the order topics are taught), not by importance or exam marks. Keep the same number for the same topic in every batch. |
 | `R02` | `C` = clip that teaches, `R` = recall question, `E` = equation set; then a number. |
 | `recall` | The type. Use one of `concept`, `equation`, `derivation`, `worked`, `recall`, `eqset`. |
 | `mass-ratio` | Short slug, in lowercase words joined by hyphens. |
@@ -55,6 +55,13 @@ Give this to whoever makes the clips.
 - **Write the text fields for reading.** `title`, `summary`, `takeaway` and the recall fields appear on screen. Don't paste narrator wording such as "two bee" or "why" for y.
 - **The app ignores any other fields.** Extra fields (sources, IDs and so on) and other files (`manifest.csv`, `README`, `src/`) do no harm.
 - **If there's no manifest,** the app works from the file name alone, but the title is just the slug.
+
+## Topic numbers already in use
+Aerodynamics 3: T01 Potential flow, T05 Lifting-line theory.
+Structures 3: T01 Plate buckling by energy method (B4).
+Propulsion: T01–T07, as in its README.
+
+If a batch comes with the wrong numbers, tell Claude which topic should become which (e.g. 8 → 1). Claude can renumber the topics without losing progress.
 
 ## Adding them
 Drop the zip, the folder or loose MP4s into the module's folder here, then ask Claude to "add the new clips" or run `npm run add-clips`.

@@ -68,6 +68,12 @@ clips download, and progress is kept. The files in `Add clips here` can then be 
 (`npm run pack` does the copy step only, without publishing. To add a module, add an entry to
 `docs/modules.json` and a matching folder in `Add clips here/`.)
 
+Topic numbers follow course order. If a pack numbers them differently, renumber after packing, e.g.
+`npm run renumber -- aerodynamics 8=1 1=5` (all moves at once). It renames the videos and records
+the change in the module's manifest. The app then moves clips already on the phone, their progress
+and any switched-off topics to the new numbers without re-downloading. Later packs of the old files
+follow the new numbers too. See `Add clips here/CLIP_FORMAT.md` for the naming the clip maker should use.
+
 Updating the app code works the same way: commit, push, and the phone picks up the new version the
 next time it opens online.
 
